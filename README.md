@@ -27,6 +27,7 @@ La API escucha en los puertos 5195 y 46555.
 | `pluma` | Botones, plumas, LCD y Gemini | `POST /Pluma` |
 | `ultrasonicos_a1_a2` | Ultrasónicos de A1 (sensor 7) y A2 (sensor 6), y el servo del cartel | `POST /Ultrasonic`, `POST /Servo` |
 | `ultrasonicos_a3_a4` | Ultrasónicos de A3 (sensor 5) y A4 (sensor 8) | `POST /Ultrasonic` |
+| `bomba` | Sensor de temperatura DHT11 (sensor 2), bomba de agua (en la base es el Ventilador) y buzzer. Se prenden de 24 °C para arriba | `POST /Temperature` |
 
 - Todos se conectan a la red `Tec-IoT`.
 - La URL de la API es la IP de la PC donde corre. Revísala con `ipconfig` (la IPv4), porque la red del Tec la puede cambiar.

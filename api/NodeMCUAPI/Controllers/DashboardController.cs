@@ -30,7 +30,7 @@ namespace NodeMCUAPI.Controllers
         // de su computadora (Monterrey). Estas tablas traen hora de Monterrey; las demás, UTC.
         // Si un equipo cambia cómo guarda la hora, se ajusta solo esta lista.
         static readonly HashSet<string> TABLAS_HORA_LOCAL = new(StringComparer.OrdinalIgnoreCase)
-            { "Ultrasonico", "Indicador_Reserva", "Pluma", "Boton", "Reservacion" };
+            { "Ultrasonico", "Indicador_Reserva", "Pluma", "Boton", "Reservacion", "Temperatura", "Ventilador" };
         static bool EsLocal(string tabla) => TABLAS_HORA_LOCAL.Contains(tabla);
         static DateTime AUtc(DateTime t, string tabla) =>
             EsLocal(tabla) ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(t, DateTimeKind.Unspecified), Zona) : t;
