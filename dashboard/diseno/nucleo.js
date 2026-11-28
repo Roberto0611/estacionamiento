@@ -122,8 +122,18 @@ if (!document.querySelector('#map #bays')) {
       <path class="paint" d="M606 584 V508 M592 522 L606 507 L620 522"/>
       <text class="paint-text" x="165" y="702">SALIDA</text>
       <text class="paint-text" x="606" y="702">ENTRADA</text>
-      <rect class="caseta" x="305" y="355" width="162" height="367" rx="4"/>
-      <text class="caseta-text" x="386" y="545">Caseta</text>
+      <rect class="caseta" x="305" y="425" width="162" height="297" rx="4"/>
+      <text class="caseta-text" x="386" y="578">Caseta</text>
+    </g>
+    <g class="bomba" id="bomba" aria-hidden="true">
+      <rect class="bomba-box" x="305" y="337" width="162" height="76" rx="4"/>
+      <circle class="bomba-housing" cx="343" cy="375" r="22"/>
+      <g class="bomba-fan">
+        ${[0, 120, 240].map(a => `<path transform="rotate(${a} 343 375)" d="M343 375 C336 367 337 358 343 356 C349 358 350 367 343 375 Z"/>`).join('')}
+        <circle cx="343" cy="375" r="3.5"/>
+      </g>
+      <text class="bomba-text" x="377" y="370">Bomba</text>
+      <text class="bomba-sub" x="377" y="391">Apagada</text>
     </g>
     <g id="lights"></g>
     <g id="bays"></g>
@@ -244,6 +254,9 @@ function renderMap() {
     el.classList.toggle('is-selected', sel === key);
     el.setAttribute('aria-label', `${l.nombre}, ${lightOn(l) ? 'encendido' : 'apagado'}, modo ${MODE_LABEL[l.mode].toLowerCase()}`);
   }
+  // Bomba de agua de la caseta: en la base es el Ventilador (state.vent)
+  $('#bomba').classList.toggle('is-on', !!state.vent);
+  $('.bomba-sub').textContent = state.vent ? 'Encendida' : 'Apagada';
   $('#map').classList.toggle('is-stale', state.sim.apiDown);
 }
 

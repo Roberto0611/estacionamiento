@@ -73,5 +73,17 @@
 .light.is-manual .light-tag { display: block; }
 .light.is-pending .hex { animation: pulse 1s ease-in-out infinite; }
 
+/* Bomba de agua (en la base es el Ventilador) */
+.bomba-box { fill: var(--map-caseta); stroke: var(--map-device-edge); stroke-width: 2; transition: stroke 0.3s; }
+.bomba-housing { fill: var(--map-device); stroke: var(--map-device-edge); stroke-width: 2; transition: fill 0.3s, stroke 0.3s; }
+.bomba-fan { fill: var(--map-device-edge); transform-box: view-box; transform-origin: 343px 375px; transition: fill 0.3s; }
+.bomba-text { fill: var(--text-2); font-size: 14px; font-weight: 600; }
+.bomba-sub { fill: var(--text-3); font-size: 12px; font-weight: 500; }
+.bomba.is-on .bomba-box { stroke: var(--bomba-on-edge, #5AC8FA); }
+.bomba.is-on .bomba-housing { fill: var(--bomba-on, #10303D); stroke: var(--bomba-on-edge, #5AC8FA); }
+.bomba.is-on .bomba-fan { fill: var(--bomba-fan-on, #9EDCF5); animation: spin 1.4s linear infinite; }
+.bomba.is-on .bomba-sub { fill: var(--bomba-on-edge, #5AC8FA); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 @keyframes pulse { 50% { opacity: 0.4; } }
 
