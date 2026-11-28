@@ -83,6 +83,9 @@
 .bomba.is-on .bomba-housing { fill: var(--bomba-on, #10303D); stroke: var(--bomba-on-edge, #5AC8FA); }
 .bomba.is-on .bomba-fan { fill: var(--bomba-fan-on, #9EDCF5); animation: spin 1.4s linear infinite; }
 .bomba.is-on .bomba-sub { fill: var(--bomba-on-edge, #5AC8FA); }
+.bomba.is-nosignal .bomba-box { fill: url(#hatch-ns); stroke: rgba(142, 142, 147, 0.6); stroke-dasharray: 6 6; }
+.bomba.is-nosignal .bomba-housing { stroke-dasharray: 4 4; }
+.bomba.is-nosignal .bomba-sub { fill: var(--sin-senal-text, #8E8E93); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @keyframes pulse { 50% { opacity: 0.4; } }

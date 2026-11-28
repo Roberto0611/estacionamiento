@@ -216,6 +216,7 @@ $('#lights').innerHTML = LIGHTS.map(l => `
   </g>`).join('');
 
 /* ===================== Render del mapa ===================== */
+const BOMBA_SIN_SENAL_MS = 2 * 60 * 1000;
 function renderMap() {
   const sel = state.selected;
   for (const b of BAYS) {
@@ -254,9 +255,12 @@ function renderMap() {
     el.classList.toggle('is-selected', sel === key);
     el.setAttribute('aria-label', `${l.nombre}, ${lightOn(l) ? 'encendido' : 'apagado'}, modo ${MODE_LABEL[l.mode].toLowerCase()}`);
   }
-  // Bomba de agua de la caseta: en la base es el Ventilador (state.vent)
-  $('#bomba').classList.toggle('is-on', !!state.vent);
-  $('.bomba-sub').textContent = state.vent ? 'Encendida' : 'Apagada';
+  // Bomba de agua de la caseta: en la base es el Ventilador (state.vent). Su NodeMCU manda la temperatura
+  // al menos cada 30 s; si la última tiene más de 2 min (o nunca llegó), ya no sabemos cómo está.
+  const bombaSinSenal = !!state.real && (!state.tempFecha || Date.now() - state.tempFecha > BOMBA_SIN_SENAL_MS);
+  $('#bomba').classList.toggle('is-nosignal', bombaSinSenal);
+  $('#bomba').classList.toggle('is-on', !bombaSinSenal && !!state.vent);
+  $('.bomba-sub').textContent = bombaSinSenal ? 'Sin señal' : state.vent ? 'Encendida' : 'Apagada';
   $('#map').classList.toggle('is-stale', state.sim.apiDown);
 }
 

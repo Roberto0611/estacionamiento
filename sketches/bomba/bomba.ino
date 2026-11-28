@@ -14,6 +14,11 @@ DHT dht(DHTPIN, DHTTYPE);
 const float TEMP_UMBRAL = 24.0;
 float t = 0;
 
+// Además de mandar cuando cambia la temperatura, manda cada 30 s aunque no cambie:
+// así el dashboard sabe que el NodeMCU sigue vivo (si pasan 2 min sin datos, muestra "Sin señal")
+const unsigned long INTERVALO_ENVIO = 30000;
+unsigned long ultimoEnvio = 0;
+
 const char* ssid = "Tec-IoT";
 const char* password = "spotless.magnetic.bridge";
 
@@ -87,9 +92,10 @@ void loop() {
     pinMode(RELAY_PIN, INPUT);       // Apaga
   }
 
-  // SENSOR: solo guarda en la base si la temperatura cambio
-  if (temp != t) {
+  // SENSOR: guarda en la base si la temperatura cambió o si ya pasaron 30 s
+  if (temp != t || millis() - ultimoEnvio >= INTERVALO_ENVIO) {
     t = temp;
+    ultimoEnvio = millis();
     Serial.print("\nTemperatura: ");
     Serial.print(t);
     Serial.println(calor ? " C  -> VENTILADOR ENCENDIDO + ALARMA" : " C  -> VENTILADOR APAGADO");
