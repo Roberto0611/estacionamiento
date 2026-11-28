@@ -90,6 +90,9 @@
   .live { display: inline-flex; align-items: center; gap: 6px; }
   .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--libre); }
   .live.is-off .live-dot { background: var(--sin-senal); }
+  #clima.is-alert { color: var(--alerta-text); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  #clima.is-alert::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--alerta); animation: late 1.6s ease-in-out infinite; }
+  @keyframes late { 50% { opacity: .35; transform: scale(.8); } }
   .top-actions { display: flex; align-items: center; gap: 12px; }
   .clock { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .pill-btn { height: 36px; padding: 0 16px; border-radius: 999px; cursor: pointer; font-weight: 500; }
@@ -727,8 +730,11 @@ function update() {
   const farosAuto = state.faroAuto ?? state.ambient < UMBRAL_LUZ;
   document.querySelector('#luz').textContent = state.luzSinDatos ? 'Sensor de luz sin datos'
     : `Faros ${farosAuto ? 'encendidos' : 'apagados'}${viejo(state.luzFecha)}`;
-  document.querySelector('#clima').textContent = state.temp == null ? 'Temperatura sin datos'
-    : `${state.temp.toFixed(1)}\u00a0°C · ventilador ${state.vent ? 'encendido' : 'apagado'}${viejo(state.tempFecha)}`;
+  const clima = document.querySelector('#clima');
+  clima.textContent = state.temp == null ? 'Temperatura sin datos'
+    : `${state.temp.toFixed(1)}\u00a0°C · bomba ${state.vent ? 'encendida' : 'apagada'}${viejo(state.tempFecha)}`;
+  // Bomba encendida = hace calor: el encabezado también lo avisa (en rojo, con un punto que late)
+  clima.classList.toggle('is-alert', !!state.vent && !document.querySelector('#bomba')?.classList.contains('is-nosignal'));
 
   for (const tl of TILES) {
     const e = document.querySelector(`#tile-${tl.kind}-${tl.id}`), p = state.pending[tl.key], f = state.failed[tl.key];

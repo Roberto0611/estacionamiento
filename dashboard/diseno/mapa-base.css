@@ -79,10 +79,16 @@
 .bomba-fan { fill: var(--map-device-edge); transform-box: view-box; transform-origin: 343px 375px; transition: fill 0.3s; }
 .bomba-text { fill: var(--text-2); font-size: 14px; font-weight: 600; }
 .bomba-sub { fill: var(--text-3); font-size: 12px; font-weight: 500; }
-.bomba.is-on .bomba-box { stroke: var(--bomba-on-edge, #5AC8FA); }
-.bomba.is-on .bomba-housing { fill: var(--bomba-on, #10303D); stroke: var(--bomba-on-edge, #5AC8FA); }
-.bomba.is-on .bomba-fan { fill: var(--bomba-fan-on, #9EDCF5); animation: spin 1.4s linear infinite; }
-.bomba.is-on .bomba-sub { fill: var(--bomba-on-edge, #5AC8FA); }
+/* Encendida = hace calor (alarma): rojo de alerta, brillo que respira y aspas rápidas. Llama la atención sin parpadear. */
+.bomba.is-on .bomba-box { fill: rgba(255, 69, 58, 0.12); stroke: var(--alerta, #FF453A); animation: bomba-glow 1.6s ease-in-out infinite; }
+.bomba.is-on .bomba-housing { fill: #3A1512; stroke: var(--alerta-text, #FF6961); }
+.bomba.is-on .bomba-fan { fill: #FFB4AE; animation: spin 0.7s linear infinite; }
+.bomba.is-on .bomba-text { fill: #FFFFFF; }
+.bomba.is-on .bomba-sub { fill: var(--alerta-text, #FF6961); font-weight: 600; }
+@keyframes bomba-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(255, 69, 58, 0.35)); }
+  50% { filter: drop-shadow(0 0 14px rgba(255, 69, 58, 0.75)); }
+}
 .bomba.is-nosignal .bomba-box { fill: url(#hatch-ns); stroke: rgba(142, 142, 147, 0.6); stroke-dasharray: 6 6; }
 .bomba.is-nosignal .bomba-housing { stroke-dasharray: 4 4; }
 .bomba.is-nosignal .bomba-sub { fill: var(--sin-senal-text, #8E8E93); }

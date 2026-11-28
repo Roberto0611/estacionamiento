@@ -260,7 +260,8 @@ function renderMap() {
   const bombaSinSenal = !!state.real && (!state.tempFecha || Date.now() - state.tempFecha > BOMBA_SIN_SENAL_MS);
   $('#bomba').classList.toggle('is-nosignal', bombaSinSenal);
   $('#bomba').classList.toggle('is-on', !bombaSinSenal && !!state.vent);
-  $('.bomba-sub').textContent = bombaSinSenal ? 'Sin señal' : state.vent ? 'Encendida' : 'Apagada';
+  $('.bomba-sub').textContent = bombaSinSenal ? 'Sin señal'
+    : state.vent ? `Calor · ${state.temp != null ? Math.round(state.temp) + ' °C' : 'encendida'}` : 'Apagada';
   $('#map').classList.toggle('is-stale', state.sim.apiDown);
 }
 
