@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Propuestas · Estacionamiento</title>
+<style>
+  :root { --bg: #0B0C0E; --card: #141518; --line: #24262B; --text: #ECEDEE; --text-2: #9A9CA3; --focus: #7AB8FF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Inter, system-ui, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1240px; margin: 0 auto; padding: 48px 24px 64px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .lead { margin: 8px 0 32px; color: var(--text-2); max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .card { display: flex; flex-direction: column; background: var(--card); border-radius: 16px; overflow: hidden; }
+  .card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--line); }
+  .body { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 20px; flex: 1; }
+  .tag { color: var(--text-2); font-size: 13px; }
+  h2 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+  ul { margin: 0; padding-left: 18px; color: var(--text-2); }
+  li + li { margin-top: 4px; }
+  .open { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 10px; background: var(--text); color: #0B0C0E; font-weight: 600; text-decoration: none; }
+  .open:hover { background: #fff; }
+  a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  h3 { margin: 48px 0 12px; font-size: 19px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--text-2); font-weight: 500; }
+  td:first-child { color: var(--text-2); white-space: nowrap; }
+  .table-wrap { overflow-x: auto; background: var(--card); border-radius: 16px; }
+  .feature { margin-bottom: 20px; }
+  .feature .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--line); }
+  .feature .shots img { border-bottom: 0; }
+  .btns { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .btns .open { margin-top: 0; }
+  .open.ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .open.ghost:hover { background: var(--line); }
+  @media (max-width: 900px) { .grid, .feature .shots { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Propuestas de diseño</h1>
+  <p class="lead">Todas usan el mismo mapa, los mismos datos simulados y las mismas acciones. Cambia la apariencia y la forma de controlar. Cada una tiene el botón “Simular” para meter carros, hacer de noche o provocar fallas.</p>
+
+  <p style="margin:-12px 0 28px"><a class="open" href="dashboard-v3.html">Abrir la v3.0 (en construcción)</a></p>
+
+  <article class="card feature">
+    <div class="shots">
+      <a href="propuesta-vidrio-2.html"><img src="capturas/b2-vidrio.png" alt="Vidrio 2.0, vista En vivo: maqueta con cajones como mosaicos de vidrio y resumen de hoy"></a>
+      <a href="propuesta-vidrio-2.html#historial"><img src="capturas/b2-historial.png" alt="Vidrio 2.0, pestaña Historial con indicadores y gráficas"></a>
+    </div>
+    <div class="body">
+      <span class="tag">Propuesta B2 · la más reciente</span>
+      <h2>Vidrio 2.0</h2>
+      <ul>
+        <li>La maqueta habla el mismo idioma que el resto: cada cajón es un mosaico de vidrio teñido por su estado, autos blancos, plumas blancas que se vuelven verdes al abrir.</li>
+        <li>En lugar de la lista de cajones, el resumen de hoy: entradas, ingresos, estancia y una gráfica de entradas por hora que reacciona en vivo.</li>
+        <li>Pestaña Historial: indicadores contra el periodo anterior y 8 gráficas (7 o 30 días), cada una con su tabla.</li>
+      </ul>
+      <div class="btns"><a class="open" href="propuesta-vidrio-2.html">Abrir en vivo</a><a class="open ghost" href="propuesta-vidrio-2.html#historial">Abrir historial</a></div>
+    </div>
+  </article>
+
+  <div class="grid">
+    <article class="card">
+      <a href="mapa.html"><img src="capturas/a-base.png" alt="Propuesta A: mapa con panel lateral oscuro"></a>
+      <div class="body">
+        <span class="tag">Propuesta A</span>
+        <h2>Base</h2>
+        <ul>
+          <li>Oscuro azulado, plano, panel lateral fijo.</li>
+          <li>Se selecciona en el mapa y se actúa en el panel.</li>
+          <li>Ocupado en azul.</li>
+        </ul>
+        <a class="open" href="mapa.html">Abrir</a>
+      </div>
+    </article>
+    <article class="card">
+      <a href="propuesta-vidrio.html"><img src="capturas/b-vidrio.png" alt="Propuesta B: tarjetas de vidrio sobre una foto de estacionamiento"></a>
+      <div class="body">
+        <span class="tag">Propuesta B</span>
+        <h2>Vidrio</h2>
+        <ul>
+          <li>Tarjetas de vidrio sobre una foto, estilo Apple.</li>
+          <li>Mosaicos con interruptor: el mosaico se vuelve blanco cuando está encendido.</li>
+          <li>Barra de 4 cápsulas con la ocupación.</li>
+        </ul>
+        <a class="open" href="propuesta-vidrio.html">Abrir</a>
+      </div>
+    </article>
+    <article class="card">
+      <a href="propuesta-negro.html"><img src="capturas/c-negro.png" alt="Propuesta C: fondo negro con reloj grande y botones"></a>
+      <div class="body">
+        <span class="tag">Propuesta C</span>
+        <h2>Negro</h2>
+        <ul>
+          <li>Negro puro, sin bordes, como tableta de pared.</li>
+          <li>Reloj grande, medidor de lugares libres y cajones como “cuartos”.</li>
+          <li>Botones que actúan con un toque. Ocupado en rojo, como los semáforos de estacionamiento.</li>
+        </ul>
+        <a class="open" href="propuesta-negro.html">Abrir</a>
+      </div>
+    </article>
+  </div>
+
+  <h3>Qué elegir de cada una</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Decisión</th><th>A · Base</th><th>B · Vidrio</th><th>C · Negro</th></tr></thead>
+      <tbody>
+        <tr><td>Fondo</td><td>Plano oscuro azulado</td><td>Foto con vidrio translúcido</td><td>Negro puro</td></tr>
+        <tr><td>Color de ocupado</td><td>Azul</td><td>Azul</td><td>Rojo (verde libre / rojo ocupado)</td></tr>
+        <tr><td>Cómo se actúa</td><td>Seleccionar y luego botón en el panel</td><td>Interruptor en cada mosaico</td><td>Toque en el botón completo</td></tr>
+        <tr><td>Resumen</td><td>Lista en el panel</td><td>Número grande + 4 cápsulas</td><td>Medidor + cajones grandes + reloj</td></tr>
+        <tr><td>Auto en el mapa</td><td>Azul</td><td>Azul</td><td>Gris claro (el rojo queda para el estado)</td></tr>
+        <tr><td>Se lee a distancia</td><td>Media</td><td>Media</td><td>Alta</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

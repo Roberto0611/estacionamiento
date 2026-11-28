@@ -1,0 +1,77 @@
+/* Estilos del mapa (SVG), compartidos por todas las propuestas.
+   Los colores salen de variables CSS; cada propuesta define las suyas. */
+/* ---------- Mapa (SVG) ---------- */
+.board { fill: var(--map-floor); stroke: var(--map-edge); stroke-width: 2; }
+.wall { fill: var(--map-wall); }
+.separator { stroke: var(--map-line); stroke-width: 3; stroke-linecap: round; }
+.paint { stroke: var(--map-paint); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.paint-text { fill: var(--map-paint-text); font-size: 14px; font-weight: 600; letter-spacing: 3px; text-anchor: middle; }
+.caseta { fill: var(--map-caseta); stroke: var(--map-device-edge); stroke-width: 2; }
+.caseta-text { fill: var(--text-3); font-size: 14px; font-weight: 500; text-anchor: middle; }
+.device { fill: var(--map-device); stroke: var(--map-device-edge); stroke-width: 2; }
+
+.interactive { cursor: pointer; outline: none; }
+.interactive:focus { outline: none; }
+.ring { fill: none; stroke: transparent; stroke-width: 2; transition: stroke 0.15s; }
+.interactive:hover .ring { stroke: var(--ring-hover, rgba(233, 237, 241, 0.22)); }
+.interactive:focus-visible .ring { stroke: var(--focus); }
+.interactive.is-selected .ring { stroke: var(--text); }
+.interactive.is-pending .ring { stroke: var(--text-2); stroke-dasharray: 6 6; animation: march 0.9s linear infinite; }
+.interactive.is-failed .ring { stroke: var(--alerta); stroke-dasharray: none; }
+@keyframes march { to { stroke-dashoffset: -12; } }
+
+/* Cajones */
+.bay-fill { fill: transparent; transition: fill 0.2s; }
+.bay-pad { display: none; } /* solo la usan las propuestas que dibujan cada cajón como mosaico */
+.bay:hover .bay-fill { fill: var(--bay-hover, rgba(233, 237, 241, 0.025)); }
+.bay[data-state="reservado"] .bay-fill { fill: url(#hatch-res); }
+.bay[data-state="nosignal"] .bay-fill { fill: url(#hatch-ns); }
+.sensor { fill: var(--map-floor); stroke: var(--sensor-edge, #4B5563); stroke-width: 2; }
+.bay[data-state="nosignal"] .sensor { stroke-dasharray: 4 4; }
+.led { fill: var(--map-line); transition: fill 0.3s; }
+.bay[data-state="libre"] .led { fill: var(--libre); }
+.bay[data-state="ocupado"] .led { fill: var(--ocupado); }
+.bay[data-state="reservado"] .led { fill: var(--reservado); }
+
+.car-anim { transition: opacity 0.35s ease, transform 0.35s ease; }
+.bay:not([data-state="ocupado"]) .car-anim { opacity: 0; transform: translateY(26px); }
+.car-body { fill: var(--ocupado); }
+.car-glass { fill: var(--car-glass, #0D1A30); opacity: 0.85; }
+
+.bay-id { fill: var(--text); font-size: 20px; font-weight: 600; text-anchor: middle; }
+.bay-status { font-size: 14px; font-weight: 500; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.bay[data-state="libre"] .bay-status { fill: var(--libre); }
+.bay[data-state="ocupado"] .bay-status { fill: var(--ocupado-text); }
+.bay[data-state="reservado"] .bay-status { fill: var(--reservado); }
+.bay[data-state="nosignal"] .bay-status { fill: var(--sin-senal-text); }
+
+.cartel-arm { transform-origin: 64px 252px; transition: transform 0.5s cubic-bezier(.2,.7,.2,1); transform: scaleX(0.14); }
+.cartel-arm rect { fill: var(--map-device-edge); transition: fill 0.3s; }
+.cartel-arm text { opacity: 0; fill: var(--cartel-text, #2A1A02); font-size: 9px; font-weight: 700; letter-spacing: 0.6px; text-anchor: middle; transition: opacity 0.2s; }
+.bay.cartel-down .cartel-arm { transform: none; }
+.bay.cartel-down .cartel-arm rect { fill: var(--reservado); }
+.bay.cartel-down .cartel-arm text { opacity: 1; transition-delay: 0.3s; }
+.bay.cartel-pending .cartel-arm { animation: pulse 1s ease-in-out infinite; }
+
+/* Plumas */
+.arm-rot { transition: transform 0.6s cubic-bezier(.2,.7,.2,1); }
+#gate-salida .arm-rot { transform-origin: 296px 447px; }
+#gate-entrada .arm-rot { transform-origin: 476px 632px; }
+#gate-salida.is-up .arm-rot { transform: rotate(90deg); }
+#gate-entrada.is-up .arm-rot { transform: rotate(-90deg); }
+.gate.is-pending .arm { animation: pulse 1s ease-in-out infinite; }
+.hit { fill: transparent; }
+
+/* Faros */
+.halo { opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+.light.is-on .halo { opacity: 1; }
+.hex { fill: var(--map-device); stroke: var(--map-device-edge); stroke-width: 2; transition: fill 0.3s, stroke 0.3s; }
+.lens { fill: var(--map-device-edge); transition: fill 0.3s; }
+.light.is-on .hex { fill: var(--faro-on, #3A3220); stroke: var(--faro-on-edge, #FCD34D); }
+.light.is-on .lens { fill: var(--faro-lens-on, #FDE68A); }
+.light-tag { display: none; fill: var(--text-2); font-size: 12px; font-weight: 500; text-anchor: middle; }
+.light.is-manual .light-tag { display: block; }
+.light.is-pending .hex { animation: pulse 1s ease-in-out infinite; }
+
+@keyframes pulse { 50% { opacity: 0.4; } }
+

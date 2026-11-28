@@ -1,0 +1,39 @@
+# Estacionamiento IoT
+
+Maqueta de estacionamiento con 4 cajones (A1–A4), dos plumas (entrada y salida), dos faros, caseta y un cartel de "Reservado" en A1.
+Los NodeMCU mandan sus lecturas a una API en ASP.NET; la API las guarda en MySQL (Aiven) y sirve el dashboard.
+
+| Carpeta | Qué hay |
+|---|---|
+| `api/` | API en .NET 9. Recibe los datos de los NodeMCU y sirve el dashboard en `http://localhost:5195` |
+| `dashboard/` | Dashboard (`diseno/dashboard-v3.html`), plan del proyecto (`PLAN.md`) y referencias de la maqueta |
+| `bd/` | Esquema de la base `estacionamiento` y rutinas. **No vuelvas a correr el esquema: empieza con `DROP DATABASE`** |
+| `sketches/` | Código de cada NodeMCU |
+
+## Levantar la API
+
+1. Copia `api/NodeMCUAPI/appsettings.Local.ejemplo.json` como `appsettings.Local.json` y pon la contraseña de la base.
+2. En `api/NodeMCUAPI` corre `dotnet run --launch-profile http`.
+3. Abre `http://localhost:5195`.
+
+La API escucha en los puertos 5195 y 46555.
+
+## Sketches
+
+| Sketch | Qué hace | Manda a |
+|---|---|---|
+| `luz` | Fotorresistencia y faro (LED RGB). Se prende arriba de 1010 y se apaga abajo de 990 | `POST /Luz` |
+| `luz_sin_db` | Igual que `luz`, pero sin guardar nada | — |
+| `pluma` | Botones, plumas, LCD y Gemini | `POST /Pluma` |
+| `ultrasonicos_a1_a2` | Ultrasónicos de A1 (sensor 7) y A2 (sensor 6), y el servo del cartel | `POST /Ultrasonic`, `POST /Servo` |
+| `ultrasonicos_a3_a4` | Ultrasónicos de A3 (sensor 5) y A4 (sensor 8) | `POST /Ultrasonic` |
+
+- Todos se conectan a la red `Tec-IoT`.
+- La URL de la API es la IP de la PC donde corre. Revísala con `ipconfig` (la IPv4), porque la red del Tec la puede cambiar.
+- `pluma` necesita un archivo `secretos.h` con la key de Gemini. Cópialo de `secretos.ejemplo.h`.
+
+## Agregar el código de un compañero
+
+1. Copia sus controladores a `api/NodeMCUAPI/Controllers/` y sus modelos a `api/NodeMCUAPI/Model/`.
+2. Cambia el nombre de su conexión por `GetConnectionString("Estacionamiento")`.
+3. Mete sus sketches en `sketches/`. La carpeta se tiene que llamar igual que el `.ino`.

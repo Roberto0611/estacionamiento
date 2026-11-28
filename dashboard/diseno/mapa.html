@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Mapa · Estacionamiento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mapa-base.css">
+<style>
+  :root {
+    --bg: #0B0E12;
+    --surface: #13171C;
+    --surface-2: #1A1F26;
+    --border: #232A33;
+    --border-2: #2E3640;
+    --text: #E9EDF1;
+    --text-2: #9AA4AF;
+    --text-3: #6B7480;
+    --focus: #93C5FD;
+
+    --libre: #84CC16;
+    --ocupado: #3B82F6;
+    --ocupado-text: #60A5FA;
+    --reservado: #F59E0B;
+    --sin-senal: #6B7280;
+    --sin-senal-text: #9CA3AF;
+    --alerta: #EF4444;
+    --alerta-text: #F87171;
+
+    --map-floor: #161B21;
+    --map-edge: #262E37;
+    --map-wall: #29313A;
+    --map-line: #3A444F;
+    --map-paint: #2C353F;
+    --map-paint-text: #46505C;
+    --map-device: #2A313A;
+    --map-device-edge: #3F4955;
+    --map-caseta: #1E242C;
+
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ---------- Estructura ---------- */
+  .top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+  }
+  .top h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .live {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--libre); }
+  .live { gap: 6px; }
+  .live-dot { margin-right: 2px; }
+  .live.is-off .live-dot { background: var(--sin-senal); }
+
+  .banner {
+    display: none; align-items: center; gap: 10px;
+    padding: 10px 24px; font-size: 13px;
+    background: rgba(239, 68, 68, 0.08); border-bottom: 1px solid rgba(239, 68, 68, 0.28);
+  }
+  .banner.is-visible { display: flex; }
+  .banner strong { color: var(--alerta-text); font-weight: 600; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
+  .stage { display: flex; flex-direction: column; gap: 16px; padding: 24px; min-width: 0; }
+  .map-wrap { display: flex; justify-content: center; }
+  .map {
+    display: block; width: 100%; height: auto; min-width: 0;
+    max-height: calc(100vh - 150px); max-width: 860px;
+    transition: opacity 0.3s;
+  }
+  .map.is-stale { opacity: 0.45; }
+
+  .legend {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+    max-width: 860px; width: 100%; margin: 0 auto;
+    color: var(--text-2); font-size: 13px;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 8px; }
+  .legend-item svg { flex: none; }
+  .proto { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; color: var(--text-3); }
+
+  .panel {
+    position: sticky; top: 0; align-self: start;
+    height: calc(100vh - 57px); overflow-y: auto;
+    padding: 20px 20px 32px;
+    background: var(--surface); border-left: 1px solid var(--border);
+  }
+
+  /* ---------- Controles ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 40px; padding: 0 16px; border-radius: 8px;
+    border: 1px solid var(--border-2); background: var(--surface-2);
+    font-weight: 500; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #20262E; }
+  .btn-primary { background: var(--text); color: #0B0E12; border-color: transparent; }
+  .btn-primary:hover { background: #FFFFFF; }
+  .btn-danger { background: transparent; color: var(--alerta-text); border-color: rgba(239, 68, 68, 0.35); }
+  .btn-danger:hover { background: rgba(239, 68, 68, 0.08); }
+  .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn-block { width: 100%; }
+  .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+  .btn-link {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: var(--text-2); font-size: 13px;
+  }
+  .btn-link:hover { color: var(--text); }
+
+  .spin {
+    width: 14px; height: 14px; flex: none; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Panel ---------- */
+  .back {
+    display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 16px -6px;
+    padding: 4px 6px; border: 0; border-radius: 6px; background: none;
+    color: var(--text-2); font-size: 13px; cursor: pointer;
+  }
+  .back:hover { color: var(--text); background: var(--surface-2); }
+  .eyebrow { margin: 0 0 2px; color: var(--text-3); font-size: 13px; }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .h-title { margin: 0; font-size: 16px; font-weight: 600; }
+  .h-title.lg { font-size: 26px; letter-spacing: -0.02em; }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
+  .s-libre .dot, .dot.s-libre { background: var(--libre); }
+  .s-ocupado .dot, .dot.s-ocupado { background: var(--ocupado); }
+  .s-reservado .dot, .dot.s-reservado { background: var(--reservado); }
+  .s-nosignal .dot, .dot.s-nosignal { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sin-senal); }
+  .dot.is-light-on { background: #FCD34D; }
+  .dot.is-light-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+  .glyph { flex: none; }
+  .pill.s-libre { color: var(--libre); }
+  .pill.s-ocupado { color: var(--ocupado-text); }
+  .pill.s-reservado { color: var(--reservado); }
+  .pill.s-nosignal { color: var(--sin-senal-text); }
+
+  .kpi { margin: 12px 0 4px; color: var(--text-2); }
+  .kpi strong { color: var(--text); font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-right: 4px; font-variant-numeric: tabular-nums; }
+
+  .sec { margin: 24px 0 6px; font-size: 13px; font-weight: 500; color: var(--text-3); }
+  .rows { list-style: none; margin: 0 -8px; padding: 0; }
+  .row {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 9px 8px; border: 0; border-radius: 8px; background: none;
+    text-align: left; cursor: pointer;
+  }
+  .row:hover { background: var(--surface-2); }
+  .row-name { font-weight: 500; }
+  .row-val { margin-left: auto; color: var(--text-2); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 8px; }
+  .row-val.is-failed { color: var(--alerta-text); }
+  .chev { color: var(--text-3); flex: none; }
+
+  .props { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 20px 0 0; }
+  .props dt { color: var(--text-2); }
+  .props dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .actions { display: grid; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .actions .sec { margin-top: 0; }
+  .field { display: grid; gap: 6px; }
+  .field span { color: var(--text-2); font-size: 13px; }
+  .field input {
+    height: 40px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid var(--border-2); background: var(--bg); color-scheme: dark;
+  }
+  .field input:focus-visible { outline-offset: 0; border-color: transparent; }
+  .help { margin: 0; color: var(--text-3); font-size: 13px; }
+  .note { margin: 0; padding: 12px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font-size: 13px; }
+  .status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 13px; }
+  .status.ok { color: var(--libre); }
+  .alert {
+    display: grid; gap: 10px; padding: 12px; border-radius: 8px;
+    border: 1px solid rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.07); font-size: 13px;
+  }
+  .alert p { margin: 0; }
+  .alert strong { display: block; color: var(--alerta-text); font-weight: 600; margin-bottom: 2px; }
+  .confirm { display: grid; gap: 12px; padding: 12px; border-radius: 8px; background: var(--surface-2); }
+  .confirm p { margin: 0; }
+  .confirm .btns { display: flex; gap: 8px; }
+
+  .seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px;
+    border: 1px solid var(--border-2); border-radius: 9px; background: var(--bg);
+  }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span {
+    display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px;
+    border-radius: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .seg input:checked + span { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-2); }
+  .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .seg[aria-disabled="true"] span { opacity: 0.55; cursor: not-allowed; }
+
+  /* ---------- Popover de simulación ---------- */
+  #sim {
+    width: min(360px, calc(100vw - 32px)); padding: 20px; margin: auto;
+    border: 1px solid var(--border-2); border-radius: 12px;
+    background: var(--surface); color: var(--text);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  }
+  #sim::backdrop { background: rgba(0, 0, 0, 0.45); }
+  #sim h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  #sim fieldset { margin: 20px 0 0; padding: 0; border: 0; display: grid; gap: 8px; }
+  #sim legend { padding: 0; margin-bottom: 8px; color: var(--text-3); font-size: 13px; font-weight: 500; }
+  #sim .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--text); }
+  #sim .foot { display: flex; justify-content: flex-end; margin-top: 24px; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .panel { position: static; height: auto; border-left: 0; border-top: 1px solid var(--border); }
+    .map { max-height: none; }
+  }
+  @media (max-width: 640px) {
+    .top { padding: 12px 16px; }
+    .banner { padding: 10px 16px; }
+    .stage { padding: 16px; }
+    .panel { padding: 16px 16px 32px; }
+    .btn { height: 44px; }
+    /* En celular el mapa se ve a ~45 %: solo el número del cajón, grande. El estado lo dicen
+       el auto, el rayado y el color; el texto completo está en la lista de abajo. */
+    .bay-id { font-size: 40px; transform: translateY(18px); }
+    .bay-status { display: none; }
+    .paint-text { font-size: 24px; letter-spacing: 2px; }
+    .caseta-text { font-size: 24px; }
+    .light-tag { font-size: 24px; }
+    .live-long { display: none; }
+    .proto { margin-left: 0; width: 100%; justify-content: space-between; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Mapa del estacionamiento</h1>
+  <div class="live" id="live"><span class="live-dot"></span><span id="live-text">En vivo</span><span class="live-long" id="live-ago"></span></div>
+</header>
+<div class="banner" id="banner" role="status">
+  <strong>Sin conexión con el servidor.</strong>
+  <span>Reintentando… Las acciones están desactivadas hasta que vuelva la conexión.</span>
+</div>
+
+<main class="layout">
+  <section class="stage" aria-label="Mapa">
+    <div class="map-wrap">
+      <svg class="map" id="map" viewBox="0 0 768 742" role="group"
+           aria-label="Mapa de la maqueta. Usa Tab para recorrer cajones, plumas y faros, y Enter para ver su detalle.">
+        <defs>
+          <pattern id="hatch-res" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="12" height="12" fill="rgba(245,158,11,0.04)"/>
+            <rect width="3" height="12" fill="rgba(245,158,11,0.16)"/>
+          </pattern>
+          <pattern id="hatch-ns" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="2" height="12" fill="rgba(156,163,175,0.14)"/>
+          </pattern>
+          <pattern id="boom" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="16" height="16" fill="#EAB308"/>
+            <rect width="6" height="16" fill="#1C2026"/>
+          </pattern>
+          <radialGradient id="halo-grad">
+            <stop offset="0" stop-color="#FDE68A" stop-opacity="0.30"/>
+            <stop offset="0.55" stop-color="#FDE68A" stop-opacity="0.08"/>
+            <stop offset="1" stop-color="#FDE68A" stop-opacity="0"/>
+          </radialGradient>
+          <clipPath id="board-clip"><rect x="22" y="20" width="723" height="702"/></clipPath>
+        </defs>
+
+        <!-- Base, paredes y pintura del piso -->
+        <g aria-hidden="true">
+          <rect class="board" x="22" y="20" width="723" height="702" rx="4"/>
+          <rect class="wall" x="22" y="20" width="723" height="20"/>
+          <rect class="wall" x="22" y="20" width="20" height="455"/>
+          <rect class="wall" x="725" y="20" width="20" height="455"/>
+
+          <line class="separator" x1="208" y1="40" x2="208" y2="262"/>
+          <line class="separator" x1="384" y1="40" x2="384" y2="262"/>
+          <line class="separator" x1="560" y1="40" x2="560" y2="262"/>
+
+          <path class="paint" d="M165 508 V584 M151 570 L165 585 L179 570"/>
+          <path class="paint" d="M606 584 V508 M592 522 L606 507 L620 522"/>
+          <text class="paint-text" x="165" y="702">SALIDA</text>
+          <text class="paint-text" x="606" y="702">ENTRADA</text>
+
+          <rect class="caseta" x="305" y="355" width="162" height="367" rx="4"/>
+          <text class="caseta-text" x="386" y="545">Caseta</text>
+        </g>
+
+        <!-- Faros -->
+        <g id="lights"></g>
+
+        <!-- Cajones -->
+        <g id="bays"></g>
+
+        <!-- Plumas -->
+        <g class="interactive gate" id="gate-salida" data-select="gate:salida" role="button" tabindex="0">
+          <g class="arm-rot">
+            <rect class="hit" x="128" y="425" width="180" height="44"/>
+            <rect class="ring" x="130" y="431" width="176" height="32" rx="12"/>
+            <rect class="arm" x="140" y="441" width="156" height="12" rx="6" fill="url(#boom)"/>
+          </g>
+          <rect class="device" x="288" y="439" width="16" height="16" rx="3"/>
+        </g>
+        <g class="interactive gate" id="gate-entrada" data-select="gate:entrada" role="button" tabindex="0">
+          <g class="arm-rot">
+            <rect class="hit" x="464" y="610" width="180" height="44"/>
+            <rect class="ring" x="466" y="616" width="176" height="32" rx="12"/>
+            <rect class="arm" x="476" y="626" width="156" height="12" rx="6" fill="url(#boom)"/>
+          </g>
+          <rect class="device" x="468" y="624" width="16" height="16" rx="3"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item">
+        <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--libre)"/></svg>Libre
+      </span>
+      <span class="legend-item">
+        <svg width="12" height="16" aria-hidden="true"><rect x="1" y="1" width="10" height="14" rx="3" fill="var(--ocupado)"/></svg>Ocupado
+      </span>
+      <span class="legend-item">
+        <svg width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="2" fill="url(#hatch-res)" stroke="var(--reservado)" stroke-width="1.5"/></svg>Reservado
+      </span>
+      <span class="legend-item">
+        <svg width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="2" fill="url(#hatch-ns)" stroke="var(--sin-senal)" stroke-width="1.5"/></svg>Sin señal
+      </span>
+      <span class="proto">
+        Prototipo con datos simulados
+        <button class="btn btn-sm" popovertarget="sim">Simular</button>
+      </span>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" aria-label="Detalle" tabindex="-1"></aside>
+</main>
+
+<div id="sim" popover>
+  <h2>Simulación</h2>
+  <p class="help">Solo existe en el prototipo. En el dashboard real estos cambios vienen de la maqueta.</p>
+  <fieldset>
+    <legend>Autos en los cajones</legend>
+    <div class="grid2">
+      <label class="check"><input type="checkbox" data-sim="car" value="A1">Auto en A1</label>
+      <label class="check"><input type="checkbox" data-sim="car" value="A2">Auto en A2</label>
+      <label class="check"><input type="checkbox" data-sim="car" value="A3">Auto en A3</label>
+      <label class="check"><input type="checkbox" data-sim="car" value="A4">Auto en A4</label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Ambiente</legend>
+    <label class="check"><input type="checkbox" data-sim="night">Es de noche</label>
+  </fieldset>
+  <fieldset>
+    <legend>Fallas</legend>
+    <label class="check"><input type="checkbox" data-sim="nosignal">Sensor de A3 sin señal</label>
+    <label class="check"><input type="checkbox" data-sim="deviceDown">La maqueta no responde a las acciones</label>
+    <label class="check"><input type="checkbox" data-sim="apiDown">Servidor sin conexión</label>
+  </fieldset>
+  <div class="foot"><button class="btn" popovertarget="sim" popovertargetaction="hide">Listo</button></div>
+</div>
+
+<div class="sr-only" aria-live="polite" id="announcer"></div>
+
+<script src="nucleo.js"></script>
+</body>
+</html>

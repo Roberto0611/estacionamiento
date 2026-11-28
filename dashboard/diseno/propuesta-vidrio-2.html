@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Propuesta B2 · Vidrio 2.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mapa-base.css">
+<style>
+  /* Vidrio 2.0: el mismo lenguaje de vidrio para la página, la maqueta y las gráficas.
+     Sin degradados. Colores de sistema de Apple (modo oscuro). */
+  :root {
+    --text: #F5F5F7;
+    --text-2: rgba(235, 235, 245, 0.62);
+    --text-3: rgba(235, 235, 245, 0.42);
+    --focus: #64D2FF;
+
+    --libre: #30D158;
+    --ocupado: #0A84FF;
+    --ocupado-text: #5AA9FF;
+    --reservado: #FF9F0A;
+    --sin-senal: #8E8E93;
+    --sin-senal-text: #AEAEB2;
+    --alerta: #FF453A;
+    --alerta-text: #FF6961;
+
+    --glass: rgba(30, 30, 32, 0.38);
+    --glass-2: rgba(118, 118, 128, 0.24);
+    --glass-edge: rgba(255, 255, 255, 0.13);
+    --fill-hover: rgba(255, 255, 255, 0.07);
+
+    /* Gráficas: un solo tono (azul) + gris para lo que no es el punto */
+    --viz-accent: #0A84FF;
+    --viz-track: rgba(10, 132, 255, 0.22);
+    --viz-muted: rgba(235, 235, 245, 0.26);
+    --viz-light: #FFD60A;
+    --viz-grid: rgba(255, 255, 255, 0.08);
+    --viz-surface: #1C1D20;
+    --up: #30D158;
+    --down: #FF6961;
+
+    /* Mapa */
+    --map-floor: rgba(255, 255, 255, 0.025);
+    --map-edge: rgba(255, 255, 255, 0.10);
+    --map-wall: rgba(255, 255, 255, 0.07);
+    --map-line: rgba(255, 255, 255, 0.18);
+    --map-paint: rgba(255, 255, 255, 0.12);
+    --map-paint-text: rgba(255, 255, 255, 0.30);
+    --map-device: rgba(255, 255, 255, 0.10);
+    --map-device-edge: rgba(255, 255, 255, 0.26);
+    --map-caseta: rgba(255, 255, 255, 0.05);
+    --car-glass: #2C2C2E;
+    --faro-on: rgba(255, 214, 10, 0.9);
+    --faro-on-edge: #FFD60A;
+    --faro-lens-on: #FFF7CC;
+
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: #0C0D0F; }
+  body { margin: 0; color: var(--text); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .bg { position: fixed; inset: 0; z-index: -1;
+    background: #0C0D0F url("https://images.unsplash.com/photo-1637970067784-927e66e07e36?fm=jpg&q=70&w=2400&auto=format&fit=crop") center / cover no-repeat; }
+  .bg::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.30); }
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(30px) saturate(140%); backdrop-filter: blur(30px) saturate(140%);
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.28);
+  }
+
+  .app { max-width: 1480px; margin: 0 auto; padding: 24px 32px 14px; height: 100vh; display: flex; flex-direction: column; gap: 18px; }
+  body.is-historial .app { height: auto; min-height: 100vh; }
+
+  /* Encabezado */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+  .sub { margin: 6px 0 0; color: var(--text-2); font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .live { display: inline-flex; align-items: center; gap: 6px; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--libre); }
+  .live.is-off .live-dot { background: var(--sin-senal); }
+  .top-actions { display: flex; align-items: center; gap: 12px; }
+  .clock { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .pill-btn { height: 36px; padding: 0 16px; border-radius: 999px; cursor: pointer; font-weight: 500; }
+  .pill-btn:hover { background: rgba(60, 60, 64, 0.6); }
+
+  /* Pestañas: control segmentado */
+  .tabs { display: inline-grid; grid-auto-flow: column; gap: 2px; padding: 3px; border-radius: 999px; }
+  .tab { height: 32px; padding: 0 18px; border: 0; border-radius: 999px; background: none; color: var(--text-2); font-weight: 600; cursor: pointer; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.92); color: #1C1C1E; }
+
+  .banner { display: none; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 16px; font-size: 14px;
+    background: rgba(255, 69, 58, 0.18); border: 1px solid rgba(255, 69, 58, 0.4); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+  .banner.is-visible { display: flex; }
+  .banner strong { color: var(--alerta-text); }
+
+  /* ---------- En vivo ---------- */
+  .grid { flex: 1; display: grid; gap: 20px; min-height: 0;
+    grid-template-columns: minmax(0, 1fr) 392px;
+    grid-template-areas: "map occ" "map tiles" "map panel";
+    grid-template-rows: auto auto minmax(0, 1fr); }
+  .card { border-radius: 28px; padding: 22px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+  .card-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .eyebrow { margin: 0 0 2px; color: var(--text-2); font-size: 13px; }
+
+  .map-card { grid-area: map; display: flex; flex-direction: column; min-width: 0; }
+  .map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .map { display: block; width: 100%; height: auto; min-width: 0; max-height: calc(100vh - 220px); transition: opacity .3s; }
+  .map.is-stale { opacity: 0.45; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-2); font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  .occ { grid-area: occ; padding: 18px 20px; }
+  .occ-top { display: flex; align-items: baseline; justify-content: space-between; }
+  .occ-big { font-size: 48px; font-weight: 600; letter-spacing: -0.035em; line-height: 1; }
+  .occ-big small { font-size: 24px; color: var(--text-2); font-weight: 500; }
+  .occ-label { color: var(--text-2); font-size: 15px; }
+  .caps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 12px; }
+  .cap { height: 34px; border-radius: 999px; border: 0; cursor: pointer; background: var(--glass-2); color: var(--text); font-size: 13px; font-weight: 600; transition: background .3s, color .3s, box-shadow .15s; }
+  .cap.s-libre { background: rgba(48, 209, 88, 0.22); color: #7EE59A; }
+  .cap.s-ocupado { background: var(--ocupado); color: #fff; }
+  .cap.s-reservado { background: rgba(255, 159, 10, 0.24); color: #FFC266; }
+  .cap.s-nosignal { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(142, 142, 147, 0.6); color: var(--sin-senal-text); }
+  .cap.is-selected { box-shadow: 0 0 0 2px var(--text); }
+
+  .tiles { grid-area: tiles; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { position: relative; border-radius: 22px; min-height: 96px; transition: background .3s, color .3s, box-shadow .15s; }
+  .tile-main { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; width: 100%; height: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 22px; background: none; text-align: left; cursor: pointer; }
+  .tile-icon { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--glass-2); transition: background .3s, color .3s; }
+  .tile-name { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; margin-top: 10px; }
+  .tile-state { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+  .tile.is-on { background: rgba(245, 245, 247, 0.92); color: #1C1C1E; }
+  .tile.is-on .tile-state { color: rgba(60, 60, 67, 0.75); }
+  .tile.is-on .tile-icon { background: rgba(0, 0, 0, 0.06); }
+  .tile.is-on.k-light .tile-icon { background: #FFD60A; }
+  .tile.is-on.k-gate .tile-icon { background: var(--libre); color: #fff; }
+  .tile.is-selected { box-shadow: 0 0 0 2px var(--text); }
+  .tile.is-failed { box-shadow: 0 0 0 2px var(--alerta); }
+  .tile.is-failed .tile-state { color: var(--alerta-text); }
+  .tile.is-on.is-failed .tile-state { color: #D70015; }
+  .switch { position: absolute; top: 12px; right: 12px; width: 51px; height: 31px; padding: 0; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.36); cursor: pointer; transition: background .25s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18); transition: transform .25s cubic-bezier(.3,.7,.3,1); }
+  .switch[aria-checked="true"] { background: var(--libre); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .tile.is-on .switch:not([aria-checked="true"]) { background: rgba(120, 120, 128, 0.2); }
+  .switch[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+  .tile.is-pending .switch::after { animation: pulse 1s ease-in-out infinite; }
+
+  /* Panel */
+  .panel { grid-area: panel; overflow-y: auto; min-height: 0; }
+  .back { display: inline-flex; align-items: center; gap: 2px; margin: -4px 0 14px -6px; padding: 4px 8px 4px 4px; border: 0; border-radius: 999px; background: none; color: var(--focus); font-size: 15px; cursor: pointer; }
+  .back:hover { background: var(--fill-hover); }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .h-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .h-title.lg { font-size: 30px; font-weight: 700; letter-spacing: -0.025em; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--glass-2); font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
+  .s-libre .dot, .dot.s-libre { background: var(--libre); } .s-ocupado .dot, .dot.s-ocupado { background: var(--ocupado); }
+  .s-reservado .dot, .dot.s-reservado { background: var(--reservado); }
+  .s-nosignal .dot, .dot.s-nosignal { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sin-senal); }
+  .dot.is-light-on { background: #FFD60A; } .dot.is-light-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+  .pill.s-libre { color: var(--libre); } .pill.s-ocupado { color: var(--ocupado-text); }
+  .pill.s-reservado { color: var(--reservado); } .pill.s-nosignal { color: var(--sin-senal-text); }
+  .glyph { flex: none; }
+  .rows { list-style: none; margin: 8px -10px 0; padding: 0; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 10px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; font-size: 15px; }
+  .row:hover { background: var(--fill-hover); }
+  .row-name { font-weight: 600; } .row-val { margin-left: auto; color: var(--text-2); display: inline-flex; align-items: center; gap: 8px; }
+  .row-val.is-failed { color: var(--alerta-text); } .chev { color: var(--text-3); flex: none; }
+  .props { display: grid; grid-template-columns: auto 1fr; margin: 18px 0 0; border-radius: 16px; background: rgba(118, 118, 128, 0.14); overflow: hidden; }
+  .props dt, .props dd { padding: 11px 14px; margin: 0; font-size: 15px; }
+  .props dt { color: var(--text-2); }
+  .props dd { text-align: right; font-variant-numeric: tabular-nums; }
+  .props dt:not(:first-of-type), .props dd:not(:first-of-type) { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+  .actions { display: grid; gap: 12px; margin-top: 18px; }
+  .sec { margin: 4px 0 0; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--glass-2); font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: rgba(118, 118, 128, 0.34); }
+  .btn-primary { background: #F5F5F7; color: #1C1C1E; } .btn-primary:hover { background: #fff; }
+  .btn-danger { color: var(--alerta-text); }
+  .btn-sm { height: 34px; padding: 0 14px; font-size: 14px; } .btn-block { width: 100%; }
+  .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+  .spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .field { display: grid; gap: 6px; } .field span { color: var(--text-2); font-size: 13px; }
+  .field input { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: rgba(118, 118, 128, 0.24); color-scheme: dark; font-size: 15px; }
+  .help { margin: 0; color: var(--text-3); font-size: 13px; }
+  .note { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(118, 118, 128, 0.16); color: var(--text-2); font-size: 14px; }
+  .status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; } .status.ok { color: var(--libre); }
+  .alert { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: rgba(255, 69, 58, 0.16); font-size: 14px; }
+  .alert p { margin: 0; } .alert strong { display: block; color: var(--alerta-text); margin-bottom: 2px; }
+  .confirm { display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(118, 118, 128, 0.16); }
+  .confirm p { margin: 0; } .confirm .btns { display: flex; gap: 8px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 10px; background: rgba(118, 118, 128, 0.24); }
+  .seg label { position: relative; } .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+  .seg input:checked + span { background: #636366; color: #fff; }
+  .seg input:focus-visible + span { outline: 2px solid var(--focus); }
+  .seg[aria-disabled="true"] span { opacity: .55; cursor: not-allowed; }
+
+  /* Resumen "Hoy" (reemplaza la lista de cajones) */
+  .hoy-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .mini { padding: 12px; border-radius: 16px; background: rgba(118, 118, 128, 0.14); }
+  .mini .lbl { display: block; color: var(--text-2); font-size: 12px; }
+  .mini .val { display: block; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; white-space: nowrap; }
+  .mini .dl { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--text-2); }
+
+  /* ---------- Historial ---------- */
+  .hist { display: grid; gap: 20px; padding-bottom: 12px; }
+  .filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .range { display: inline-grid; grid-auto-flow: column; gap: 2px; padding: 3px; border-radius: 999px; }
+  .range label { position: relative; }
+  .range input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .range span { display: block; height: 30px; line-height: 30px; padding: 0 16px; border-radius: 999px; color: var(--text-2); font-weight: 600; font-size: 13px; cursor: pointer; }
+  .range input:checked + span { background: rgba(255, 255, 255, 0.92); color: #1C1C1E; }
+  .range input:focus-visible + span { outline: 2px solid var(--focus); }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .kpi { border-radius: 24px; padding: 18px 20px; display: grid; gap: 6px; }
+  .kpi .lbl { color: var(--text-2); font-size: 13px; }
+  .kpi .val { font-size: 30px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+  .kpi .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .delta { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; }
+  .delta.good { color: var(--up); } .delta.bad { color: var(--down); } .delta.flat { color: var(--text-2); }
+  .delta + .vs { color: var(--text-3); font-size: 12px; }
+  .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .chart-card { border-radius: 24px; padding: 20px 20px 14px; min-width: 0; }
+  .chart-card h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .chart-card .desc { margin: 2px 0 12px; color: var(--text-2); font-size: 13px; }
+  .chart { position: relative; width: 100%; }
+  .chart svg { display: block; overflow: visible; }
+  .chart svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 6px; }
+  .axis { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .gridline { stroke: var(--viz-grid); stroke-width: 1; shape-rendering: crispEdges; }
+  .bar { transition: opacity .15s; }
+  .chart svg.is-hovering .bar:not(.is-hot) { opacity: .55; }
+  .ref-line { stroke: rgba(255, 255, 255, 0.45); stroke-width: 1; }
+  .ref-label { fill: var(--text-2); font-size: 11px; }
+  .end-label { fill: var(--text); font-size: 12px; font-weight: 600; }
+  .crosshair { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; }
+  .meters { display: grid; gap: 12px; margin-top: 4px; }
+  .meter { display: grid; grid-template-columns: 34px 1fr 48px; align-items: center; gap: 12px; }
+  .meter .name { font-weight: 600; }
+  .meter .track { height: 10px; border-radius: 999px; background: var(--viz-track); overflow: hidden; }
+  .meter .fill { height: 100%; border-radius: 999px; background: var(--viz-accent); transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .meter .fig { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+  .segbar { display: flex; gap: 2px; height: 28px; margin-top: 6px; }
+  .segbar div { border-radius: 4px; display: flex; align-items: center; padding: 0 10px; font-size: 12px; font-weight: 600; min-width: 0; transition: flex-grow .5s; }
+  .seg-legend { display: flex; gap: 16px; margin-top: 10px; color: var(--text-2); font-size: 13px; }
+  .seg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .seg-legend i { width: 10px; height: 10px; border-radius: 3px; }
+  .stats2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tv { margin-top: 10px; }
+  .tv summary { cursor: pointer; color: var(--text-3); font-size: 12px; width: max-content; }
+  .tv summary:hover { color: var(--text-2); }
+  .tv table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tv th, .tv td { padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); text-align: right; }
+  .tv th:first-child, .tv td:first-child { text-align: left; }
+  .tv th { color: var(--text-2); font-weight: 500; }
+  .tv .src { margin: 8px 0 0; color: var(--text-3); font-size: 12px; }
+  .tip { position: fixed; z-index: 50; pointer-events: none; padding: 8px 10px; border-radius: 12px; background: rgba(28, 28, 30, 0.92); border: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 12px; min-width: 96px; transform: translate(-50%, calc(-100% - 12px)); }
+  .tip strong { display: block; font-size: 15px; font-weight: 600; }
+  .tip span { color: var(--text-2); }
+
+  .credit { color: var(--text-3); font-size: 12px; } .credit a { color: var(--text-2); }
+
+  #sim { width: min(360px, calc(100vw - 32px)); padding: 22px; margin: auto; border-radius: 24px; color: var(--text); background: rgba(30, 30, 32, 0.72); -webkit-backdrop-filter: blur(40px); backdrop-filter: blur(40px); border: 1px solid var(--glass-edge); }
+  #sim::backdrop { background: rgba(0, 0, 0, 0.35); }
+  #sim h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+  #sim fieldset { margin: 18px 0 0; padding: 0; border: 0; display: grid; gap: 8px; }
+  #sim legend { padding: 0; margin-bottom: 8px; color: var(--text-2); font-size: 13px; }
+  #sim .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--libre); }
+  #sim .foot { display: flex; justify-content: flex-end; margin-top: 22px; }
+
+  /* ---------- Maqueta en lenguaje vidrio ----------
+     Cada cajón es un mosaico de vidrio teñido por su estado (como las cápsulas de ocupación),
+     los autos son blancos, las plumas son píldoras blancas que se vuelven verdes al abrir. */
+  .board { rx: 22px; }
+  .wall { rx: 6px; }
+  .separator { display: none; }
+  .bay-fill { fill: transparent !important; }
+  .bay-pad { display: block; fill: rgba(255, 255, 255, 0.04); stroke: rgba(255, 255, 255, 0.10); stroke-width: 1.5; transition: fill .35s, stroke .35s; }
+  .bay:hover .bay-pad { fill: rgba(255, 255, 255, 0.07); }
+  .bay[data-state="libre"] .bay-pad { fill: rgba(48, 209, 88, 0.08); stroke: rgba(48, 209, 88, 0.40); }
+  .bay[data-state="ocupado"] .bay-pad { fill: rgba(10, 132, 255, 0.14); stroke: rgba(10, 132, 255, 0.55); }
+  .bay[data-state="reservado"] .bay-pad { fill: url(#hatch-res); stroke: rgba(255, 159, 10, 0.55); }
+  .bay[data-state="nosignal"] .bay-pad { fill: url(#hatch-ns); stroke: rgba(142, 142, 147, 0.6); stroke-dasharray: 6 6; }
+  .bay .ring { display: none; }
+  .bay:focus-visible .bay-pad { stroke: var(--focus); stroke-width: 2.5; }
+  .bay.is-selected .bay-pad { stroke: #fff; stroke-width: 2.5; }
+  .bay.is-pending .bay-pad { stroke: rgba(255, 255, 255, 0.7); stroke-dasharray: 6 6; animation: march .9s linear infinite; }
+  .bay.is-failed .bay-pad { stroke: var(--alerta); stroke-dasharray: none; }
+  .sensor { r: 3.5px; fill: rgba(255, 255, 255, 0.35); stroke: none; }
+  .led { r: 4.5px; }
+  .car-body { fill: #F2F2F7; }
+  .car-anim { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
+  .bay-id { font-weight: 700; font-size: 22px; }
+  .bay-status { font-weight: 600; }
+  .bay[data-state="libre"] .bay-status { fill: #7EE59A; }
+  .bay[data-state="ocupado"] .bay-status { fill: #8CC4FF; }
+  .bay[data-state="reservado"] .bay-status { fill: #FFC266; }
+  .cartel-arm rect { rx: 7px; }
+  .cartel-arm text { fill: #1C1C1E; }
+  .caseta { rx: 22px; stroke-width: 1.5; }
+  .caseta-text { fill: var(--text-2); font-size: 15px; }
+  .paint { stroke-width: 4; }
+  .paint-text { font-size: 13px; letter-spacing: 4px; }
+  .arm { fill: rgba(245, 245, 247, 0.92); transition: fill .4s; }
+  .gate.is-up .arm { fill: var(--libre); }
+  .gate .device, .light .hex { stroke-width: 1.5; }
+  .gate .device { rx: 8px; }
+  .hex { fill: rgba(255, 255, 255, 0.08); }
+  .halo { fill: rgba(255, 214, 10, 0.10); r: 104px; }
+  .light-tag { fill: var(--text-2); }
+
+  @keyframes pulse { 50% { opacity: .4; } }
+
+  @media (max-width: 1100px) {
+    .app { height: auto; min-height: 100vh; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "occ" "map" "tiles" "panel"; grid-template-rows: none; }
+    .map { max-height: none; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .charts { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 700px) {
+    .app { padding: 18px 14px 16px; gap: 14px; }
+    .top h1 { font-size: 28px; }
+    .clock, .live-long, .legend { display: none; }
+    .top-actions { width: 100%; justify-content: space-between; }
+    .card { padding: 16px; border-radius: 24px; }
+    .stats3 { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .mini .val { font-size: 18px; }
+    .bay-id { font-size: 44px; transform: translateY(14px); }
+    .bay-status { display: none; }
+    .paint-text, .caseta-text { font-size: 24px; } .light-tag { font-size: 24px; }
+    .kpis { gap: 10px; } .kpi { padding: 14px; } .kpi .val { font-size: 24px; }
+    .kpi .vs { display: none; } /* la línea del filtro ya dice contra qué se compara */
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: rgba(30, 30, 32, 0.9); } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Estacionamiento</h1>
+      <p class="sub"><span id="fecha"></span><span aria-hidden="true">·</span>
+        <span class="live" id="live"><span class="live-dot"></span><span id="live-text">En vivo</span><span class="live-long" id="live-ago"></span></span>
+        <span aria-hidden="true">·</span><span id="luz"></span></p>
+    </div>
+    <div class="top-actions">
+      <div class="tabs glass" role="tablist" aria-label="Vista">
+        <button class="tab" role="tab" id="tab-vivo" aria-controls="vista-vivo" aria-selected="true">En vivo</button>
+        <button class="tab" role="tab" id="tab-historial" aria-controls="vista-historial" aria-selected="false" tabindex="-1">Historial</button>
+      </div>
+      <span class="clock" id="reloj"></span>
+      <button class="pill-btn glass" popovertarget="sim">Simular</button>
+    </div>
+  </header>
+  <div class="banner" id="banner" role="status"><strong>Sin conexión con el servidor.</strong> Reintentando… Las acciones están desactivadas.</div>
+
+  <main class="grid" id="vista-vivo" role="tabpanel" aria-labelledby="tab-vivo">
+    <section class="card glass map-card" aria-label="Mapa">
+      <div class="card-head">
+        <h2 class="card-title">Maqueta</h2>
+        <div class="legend" aria-hidden="true">
+          <span><i style="background:rgba(48,209,88,.5)"></i>Libre</span>
+          <span><i style="background:var(--ocupado)"></i>Ocupado</span>
+          <span><i style="background:rgba(255,159,10,.6)"></i>Reservado</span>
+          <span><i style="box-shadow:inset 0 0 0 1.5px var(--sin-senal)"></i>Sin señal</span>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <svg class="map" id="map" viewBox="0 0 768 742" role="group"
+             aria-label="Mapa de la maqueta. Usa Tab para recorrer cajones, plumas y faros, y Enter para ver su detalle."></svg>
+      </div>
+    </section>
+    <section class="card glass occ" id="occ" aria-label="Ocupación"></section>
+    <section class="tiles" id="tiles" aria-label="Controles"></section>
+    <aside class="card glass panel" id="panel" aria-label="Detalle" tabindex="-1"></aside>
+  </main>
+
+  <section class="hist" id="vista-historial" role="tabpanel" aria-labelledby="tab-historial" hidden>
+    <div class="filters">
+      <div class="range glass" role="radiogroup" aria-label="Periodo">
+        <label><input type="radio" name="rango" value="7" checked><span>Últimos 7 días</span></label>
+        <label><input type="radio" name="rango" value="30"><span>Últimos 30 días</span></label>
+      </div>
+      <span class="help">Datos simulados · se compara contra el periodo anterior</span>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="charts">
+      <article class="chart-card glass"><h3>Entradas por día</h3><p class="desc">Autos que entraron cada día</p><div class="chart" id="ch-entradas"></div><details class="tv" id="tv-entradas"></details></article>
+      <article class="chart-card glass"><h3>Ingresos por día</h3><p class="desc">Cobro de las salidas de cada día</p><div class="chart" id="ch-ingresos"></div><details class="tv" id="tv-ingresos"></details></article>
+      <article class="chart-card glass"><h3>Horas pico</h3><p class="desc">Cajones ocupados en promedio a cada hora</p><div class="chart" id="ch-horas"></div><details class="tv" id="tv-horas"></details></article>
+      <article class="chart-card glass"><h3>Uso por cajón</h3><p class="desc">Porcentaje del horario (7:00 a 22:00) en que estuvo ocupado</p><div id="ch-cajones" class="meters"></div><details class="tv" id="tv-cajones"></details></article>
+      <article class="chart-card glass"><h3>Tiempo de estancia</h3><p class="desc">Promedio por día, en minutos</p><div class="chart" id="ch-estancia"></div><details class="tv" id="tv-estancia"></details></article>
+      <article class="chart-card glass"><h3>Luz ambiente</h3><p class="desc">Promedio por hora del día · los faros automáticos se encienden bajo el umbral</p><div class="chart" id="ch-luz"></div><details class="tv" id="tv-luz"></details></article>
+      <article class="chart-card glass"><h3>Reservaciones de A1</h3><p class="desc" id="res-desc"></p><div id="ch-res"></div><details class="tv" id="tv-res"></details></article>
+      <article class="chart-card glass"><h3>Respuesta de la maqueta</h3><p class="desc">Acciones enviadas desde el dashboard</p><div class="stats2" id="ch-maqueta"></div><details class="tv" id="tv-maqueta"></details></article>
+    </div>
+  </section>
+
+  <p class="credit">Foto: <a href="https://unsplash.com/photos/an-empty-parking-garage-at-night-with-lights-on-BBSk8kPRNw4">Josh McCausland</a> en Unsplash · Prototipo con datos simulados</p>
+</div>
+<div class="tip" id="tip" role="presentation" hidden></div>
+
+<script>
+/* ===================== Datos simulados de historial =====================
+   En el dashboard real salen de: Registro_Estacionamiento (entradas, ingresos, estancia, uso por cajón),
+   Sensor_Luz (luz), Reservacion (reservaciones) y Comando (respuesta de la maqueta).
+   Generador con semilla fija para que los números no cambien al recargar. */
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(20261127);
+const HOY = new Date(); HOY.setHours(0, 0, 0, 0);
+const HORAS = Array.from({ length: 16 }, (_, i) => i + 7);   // 7:00 a 22:00
+const bump = (h, c, w) => Math.exp(-((h - c) ** 2) / (2 * w * w));
+const perfilHora = h => 0.2 + 0.55 * bump(h, 10, 1.6) + 0.35 * bump(h, 14, 1.4) + 0.5 * bump(h, 18.5, 1.5); // 0..~1
+
+const DIAS = [];
+for (let i = 60; i >= 1; i--) {
+  const f = new Date(HOY); f.setDate(f.getDate() - i);
+  const finde = f.getDay() === 0 || f.getDay() === 6;
+  const entradas = Math.round((finde ? 9 : 19) + R() * (finde ? 6 : 10));
+  const estancia = Math.round((finde ? 92 : 68) + R() * 30);
+  DIAS.push({
+    fecha: f, entradas, estancia,
+    ingresos: Math.round(entradas * estancia / 60 * (20 + R() * 4)),
+    ocupacion: Math.min(0.92, (finde ? 0.34 : 0.56) + R() * 0.2),
+    horas: HORAS.map(h => Math.min(4, Math.max(0, 4 * perfilHora(h) * ((finde ? 0.6 : 1) + (R() - 0.5) * 0.3)))),
+    luz: Array.from({ length: 24 }, (_, h) => Math.max(2, Math.min(100, Math.sin(Math.PI * (h - 6) / 13) * 92 * (0.8 + R() * 0.25) + 4))),
+    cajones: [0.45, 0.7, 0.62, 0.56].map(b => Math.min(0.97, b * (finde ? 0.7 : 1) + (R() - 0.5) * 0.12)),
+    reservas: Math.round(R() * 2.4), canceladas: R() < 0.2 ? 1 : 0,
+    comandos: Math.round(5 + R() * 9), vencidos: R() < 0.12 ? 1 : 0, latencia: 0.9 + R() * 0.8,
+  });
+}
+// Hoy: entradas por hora hasta la hora actual (las que lleguen en la simulación se suman)
+const HOY_HORAS = HORAS.map(h => h <= new Date().getHours() ? Math.round(perfilHora(h) * 2.6 + R() * 1.2) : null);
+const HOY_STATS = { estancia: 74, tarifa: 21.5 };
+
+/* ===================== Utilidades de gráficas ===================== */
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent?.appendChild(n); return n; };
+const mxn0 = n => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+const int = n => Math.round(n).toLocaleString('es-MX');
+const pct = n => `${Math.round(n * 100)} %`;
+const minFmt = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`;
+const diaCorto = f => f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' }).replace('.', '');
+const diaLargo = f => f.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+// Máximo "redondo" del eje, cercano al dato para que la gráfica no quede aplastada
+function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v || 1)); for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p; return 10 * p; }
+
+const tip = document.querySelector('#tip');
+function showTip(x, y, value, label) {
+  tip.replaceChildren();
+  const s = document.createElement('strong'); s.textContent = value;
+  const l = document.createElement('span'); l.textContent = label;
+  tip.append(s, l); tip.hidden = false;
+  tip.style.left = `${Math.min(innerWidth - 70, Math.max(70, x))}px`; tip.style.top = `${y}px`;
+}
+const hideTip = () => (tip.hidden = true);
+
+/* Columnas (una serie). emphasis: índice que va en el acento; el resto en gris. Sin emphasis: todas en acento. */
+function columns(host, { labels, values, fmt, tickFmt = fmt, longLabels = labels, emphasis = null, height = 170, max: fixedMax, ariaLabel }) {
+  host.replaceChildren();
+  const W = host.clientWidth || 300, H = height, L = 40, B = 22, T = 10, pw = W - L - 4, ph = H - B - T;
+  const max = fixedMax ?? niceMax(Math.max(...values.filter(v => v != null)) || 1);
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img', 'aria-label': ariaLabel }, host);
+  for (const t of [0, max / 2, max]) {
+    const y = T + ph - t / max * ph;
+    el('line', { class: 'gridline', x1: L, x2: W - 4, y1: y, y2: y }, svg);
+    el('text', { class: 'axis', x: L - 8, y: y + 4, 'text-anchor': 'end' }, svg).textContent = tickFmt(t);
+  }
+  const band = pw / values.length, bw = Math.min(24, band * 0.62), step = Math.ceil(values.length / Math.max(1, Math.floor(pw / 44)));
+  const bars = [];
+  values.forEach((v, i) => {
+    const x = L + i * band + (band - bw) / 2;
+    if (v != null && v > 0) {
+      const h = v / max * ph, y = T + ph - h, r = Math.min(4, h, bw / 2);
+      const color = emphasis == null || emphasis === i ? 'var(--viz-accent)' : 'var(--viz-muted)';
+      bars[i] = el('path', { class: 'bar', fill: color, d: `M${x},${T + ph} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${T + ph} Z` }, svg);
+    }
+    if (i % step === 0 || i === values.length - 1 && values.length < 10)
+      el('text', { class: 'axis', x: L + i * band + band / 2, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = labels[i];
+  });
+  let cur = -1;
+  const show = (i, cx, cy) => {
+    cur = i; svg.classList.add('is-hovering'); bars.forEach((b, j) => b?.classList.toggle('is-hot', j === i));
+    const r = svg.getBoundingClientRect(), v = values[i];
+    showTip(cx ?? r.left + L + i * band + band / 2, cy ?? r.top + T + ph - (v || 0) / max * ph, v == null ? 'Sin dato' : fmt(v), longLabels[i]);
+  };
+  const clear = () => { svg.classList.remove('is-hovering'); bars.forEach(b => b?.classList.remove('is-hot')); hideTip(); };
+  values.forEach((v, i) => {
+    const hit = el('rect', { x: L + i * band, y: T, width: band, height: ph, fill: 'transparent' }, svg);
+    hit.addEventListener('pointerenter', () => show(i));
+  });
+  svg.addEventListener('pointerleave', clear);
+  svg.addEventListener('blur', clear);
+  svg.addEventListener('focus', () => show(cur < 0 ? values.length - 1 : cur));
+  svg.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(Math.max(0, Math.min(values.length - 1, cur + (e.key === 'ArrowRight' ? 1 : -1)))); }
+  });
+}
+
+/* Línea (una serie) con área tenue, cruz que sigue al puntero y línea de referencia opcional. */
+function line(host, { labels, values, fmt, tickFmt = fmt, longLabels = labels, color = 'var(--viz-accent)', max: fixedMax, ref, endLabel = false, height = 170, ariaLabel }) {
+  host.replaceChildren();
+  const W = host.clientWidth || 300, H = height, L = 40, B = 22, T = 12, R2 = endLabel ? 52 : 8, pw = W - L - R2, ph = H - B - T;
+  const max = fixedMax ?? niceMax(Math.max(...values));
+  const X = i => L + (values.length === 1 ? pw / 2 : i / (values.length - 1) * pw), Y = v => T + ph - v / max * ph;
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img', 'aria-label': ariaLabel }, host);
+  for (const t of [0, max / 2, max]) {
+    el('line', { class: 'gridline', x1: L, x2: L + pw, y1: Y(t), y2: Y(t) }, svg);
+    el('text', { class: 'axis', x: L - 8, y: Y(t) + 4, 'text-anchor': 'end' }, svg).textContent = tickFmt(t);
+  }
+  const step = Math.ceil(values.length / Math.max(1, Math.floor(pw / 48)));
+  labels.forEach((lb, i) => { if (i % step === 0) el('text', { class: 'axis', x: X(i), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = lb; });
+  if (ref) {
+    el('line', { class: 'ref-line', x1: L, x2: L + pw, y1: Y(ref.value), y2: Y(ref.value) }, svg);
+    el('text', { class: 'ref-label', x: L + pw, y: Y(ref.value) - 6, 'text-anchor': 'end' }, svg).textContent = ref.label;
+  }
+  const pts = values.map((v, i) => `${X(i)},${Y(v)}`).join(' ');
+  el('polygon', { points: `${X(0)},${Y(0)} ${pts} ${X(values.length - 1)},${Y(0)}`, fill: color, 'fill-opacity': 0.1 }, svg);
+  el('polyline', { points: pts, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+  const last = values.length - 1;
+  el('circle', { cx: X(last), cy: Y(values[last]), r: 4, fill: color, stroke: 'var(--viz-surface)', 'stroke-width': 2 }, svg);
+  if (endLabel) el('text', { class: 'end-label', x: X(last) + 10, y: Y(values[last]) + 4 }, svg).textContent = fmt(values[last]);
+  const cross = el('line', { class: 'crosshair', y1: T, y2: T + ph, visibility: 'hidden' }, svg);
+  const dot = el('circle', { r: 4, fill: color, stroke: 'var(--viz-surface)', 'stroke-width': 2, visibility: 'hidden' }, svg);
+  let cur = -1;
+  const show = i => {
+    cur = i; const r = svg.getBoundingClientRect();
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(values[i])); dot.setAttribute('visibility', 'visible');
+    showTip(r.left + X(i), r.top + Y(values[i]), fmt(values[i]), longLabels[i]);
+  };
+  const clear = () => { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); hideTip(); };
+  const hit = el('rect', { x: L, y: T, width: pw, height: ph, fill: 'transparent' }, svg);
+  hit.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(); show(Math.max(0, Math.min(last, Math.round((e.clientX - r.left - L) / pw * last)))); });
+  svg.addEventListener('pointerleave', clear);
+  svg.addEventListener('blur', clear);
+  svg.addEventListener('focus', () => show(cur < 0 ? last : cur));
+  svg.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(Math.max(0, Math.min(last, cur + (e.key === 'ArrowRight' ? 1 : -1)))); }
+  });
+}
+
+/* Minigráfica de tendencia: 12 puntos en gris, el último en el acento. */
+function spark(values) {
+  const W = 84, H = 26, n = values.length, mn = Math.min(...values), mx = Math.max(...values), span = mx - mn || 1;
+  const X = i => 2 + i / (n - 1) * (W - 6), Y = v => H - 3 - (v - mn) / span * (H - 6);
+  const pts = values.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  return `<svg width="${W}" height="${H}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--viz-muted)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${X(n - 1)}" cy="${Y(values[n - 1])}" r="3.5" fill="var(--viz-accent)"/></svg>`;
+}
+function resample(arr, n = 12) { return Array.from({ length: n }, (_, i) => arr[Math.round(i / (n - 1) * (arr.length - 1))]); }
+function deltaHtml(cur, prev, upIsGood = true, fmt = v => pct(Math.abs(v))) {
+  const d = prev ? (cur - prev) / prev : 0;
+  if (Math.abs(d) < 0.005) return '<span class="delta flat">Igual</span>';
+  const good = (d > 0) === upIsGood;
+  const arrow = d > 0 ? '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5L9 7H1z" fill="currentColor"/></svg>'
+                      : '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 8.5L1 3h8z" fill="currentColor"/></svg>';
+  return `<span class="delta ${good ? 'good' : 'bad'}">${arrow}${d > 0 ? 'Sube' : 'Baja'} ${fmt(d)}</span>`;
+}
+function tableHtml(head, rows, src) {
+  return `<summary>Ver tabla</summary><table><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="src">Fuente en la base: ${src}</p>`;
+}
+</script>
+
+<script>
+/* ===================== Vista "En vivo": ocupación, mosaicos y resumen de hoy ===================== */
+const ICON_GATE = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="8" width="4" height="10" rx="1.2" fill="currentColor"/><rect x="6" y="9" width="12" height="3" rx="1.5" fill="currentColor"/></svg>';
+const ICON_FARO = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></svg>';
+const TILES = [
+  { key: 'gate:entrada', kind: 'gate', id: 'entrada', name: 'Pluma de entrada' },
+  { key: 'gate:salida',  kind: 'gate', id: 'salida',  name: 'Pluma de salida' },
+  { key: 'light:izq',    kind: 'light', id: 'izq',    name: 'Faro izquierdo' },
+  { key: 'light:der',    kind: 'light', id: 'der',    name: 'Faro derecho' },
+];
+let built = false, prevOcupados = null;
+
+function build() {
+  document.querySelector('#occ').innerHTML = `
+    <p class="eyebrow">Ocupación</p>
+    <div class="occ-top"><span class="occ-big"><span id="occ-n"></span><small>/4</small></span><span class="occ-label" id="occ-label"></span></div>
+    <div class="caps" style="margin-bottom:0">${BAYS.map(b => `<button class="cap" id="cap-${b.id}" data-select="bay:${b.id}">${b.id}</button>`).join('')}</div>`;
+  document.querySelector('#tiles').innerHTML = TILES.map(t => `
+    <div class="tile glass k-${t.kind}" id="tile-${t.kind}-${t.id}">
+      <button class="tile-main" data-select="${t.key}">
+        <span class="tile-icon">${t.kind === 'gate' ? ICON_GATE : ICON_FARO}</span>
+        <span><span class="tile-name">${t.name}</span><span class="tile-state"></span></span>
+      </button>
+      <button class="switch" role="switch" data-toggle="${t.key}" aria-label="${t.name}: ${t.kind === 'gate' ? 'levantada' : 'encendido'}"></button>
+    </div>`).join('');
+  const onSelect = e => { const s = e.target.closest('[data-select]'); if (s) { lastTrigger = s; select(s.dataset.select, { fromMap: true }); } };
+  document.querySelector('#occ').addEventListener('click', onSelect);
+  document.querySelector('#tiles').addEventListener('click', e => {
+    const sw = e.target.closest('[data-toggle]');
+    if (!sw) return onSelect(e);
+    const key = sw.dataset.toggle, [kind, id] = key.split(':');
+    if (blocked(key)) return;
+    if (kind === 'gate') toggleGate(id); else setLightMode(id, lightOn(state.lights[id]) ? 'off' : 'on');
+  });
+  built = true;
+}
+
+function hoyTotales() {
+  const entradas = HOY_HORAS.reduce((s, v) => s + (v || 0), 0);
+  return { entradas, ingresos: Math.round(entradas * HOY_STATS.estancia / 60 * HOY_STATS.tarifa) };
+}
+
+function update() {
+  const t = Date.now();
+  document.querySelector('#fecha').textContent = new Date(t).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
+  document.querySelector('#reloj').textContent = hhmm(t);
+
+  // Cada auto nuevo que detecta la simulación se suma a las entradas de esta hora.
+  const ocupados = BAYS.filter(b => bayState(b.id) === 'ocupado').map(b => b.id);
+  if (prevOcupados) {
+    const nuevos = ocupados.filter(id => !prevOcupados.includes(id)).length;
+    const i = HORAS.indexOf(new Date().getHours());
+    if (nuevos && i >= 0) { HOY_HORAS[i] = (HOY_HORAS[i] || 0) + nuevos; lastPanelSig = ''; renderPanel(); }
+  }
+  prevOcupados = ocupados;
+
+  const reservados = BAYS.filter(b => bayState(b.id) === 'reservado').length;
+  document.querySelector('#occ-n').textContent = ocupados.length;
+  // Libre = ni ocupado, ni reservado, ni sin señal
+  const libres = BAYS.filter(b => bayState(b.id) === 'libre').length;
+  document.querySelector('#occ-label').textContent = `${libres} ${libres === 1 ? 'lugar libre' : 'lugares libres'}`;
+  for (const b of BAYS) {
+    const e = document.querySelector(`#cap-${b.id}`), st = bayState(b.id);
+    e.className = `cap s-${st}${state.selected === `bay:${b.id}` ? ' is-selected' : ''}`;
+    e.setAttribute('aria-label', `Cajón ${b.id}: ${STATE_LABEL[st].toLowerCase()}`);
+  }
+  document.querySelector('#occ-label').textContent += reservados ? ` · ${reservados} ${reservados === 1 ? 'reservado' : 'reservados'}` : '';
+  document.querySelector('#luz').textContent = `Luz ${state.ambient} % · ${state.ambient < UMBRAL_LUZ ? 'noche' : 'día'}`;
+
+  for (const tl of TILES) {
+    const e = document.querySelector(`#tile-${tl.kind}-${tl.id}`), p = state.pending[tl.key], f = state.failed[tl.key];
+    let on, text;
+    if (tl.kind === 'gate') { const g = state.gates[tl.id]; on = g.up; text = g.up ? 'Arriba' : 'Abajo'; }
+    else { const l = state.lights[tl.id]; on = lightOn(l); text = `${on ? 'Encendido' : 'Apagado'} · ${l.mode === 'auto' ? 'Auto' : 'Manual'}`; }
+    if (p) text = `<span class="spin" aria-hidden="true"></span>${p.phase === 'sending' ? 'Enviando…' : 'Esperando…'}`;
+    else if (f) text = 'Sin respuesta · toca para ver';
+    e.classList.toggle('is-on', on); e.classList.toggle('is-pending', !!p); e.classList.toggle('is-failed', !!f);
+    e.classList.toggle('is-selected', state.selected === tl.key);
+    const st = e.querySelector('.tile-state'); if (st.innerHTML !== text) st.innerHTML = text;
+    const sw = e.querySelector('.switch'); sw.setAttribute('aria-checked', on); sw.setAttribute('aria-disabled', blocked(tl.key));
+  }
+
+  // Gráfica de hoy en el panel (se vuelve a dibujar si cambió el ancho o el panel se rehízo)
+  const hc = document.querySelector('#hoy-chart');
+  if (hc && hc.dataset.w !== String(hc.clientWidth)) {
+    hc.dataset.w = hc.clientWidth;
+    const ahora = HORAS.indexOf(new Date().getHours());
+    columns(hc, {
+      labels: HORAS.map(h => `${h}`), longLabels: HORAS.map(h => `De ${h}:00 a ${h + 1}:00`),
+      values: HOY_HORAS, fmt: v => `${v} ${v === 1 ? 'entrada' : 'entradas'}`, tickFmt: v => int(v),
+      emphasis: ahora >= 0 ? ahora : null, height: 116,
+      max: Math.max(4, Math.ceil(Math.max(...HOY_HORAS.map(v => v || 0)) / 2) * 2), // par: la marca de en medio es entera
+      ariaLabel: 'Entradas por hora de hoy. Usa las flechas para recorrer las horas.',
+    });
+  }
+}
+
+window.DESIGN = {
+  summary() {
+    const { entradas, ingresos } = hoyTotales();
+    return `
+      <div class="hoy-head"><h2 class="h-title">Hoy</h2><span class="help">hasta las ${hhmm(Date.now())}</span></div>
+      <div class="stats3">
+        <div class="mini"><span class="lbl">Entradas</span><span class="val">${entradas}</span></div>
+        <div class="mini"><span class="lbl">Ingresos</span><span class="val">${mxn0(ingresos)}</span></div>
+        <div class="mini"><span class="lbl">Estancia</span><span class="val">${minFmt(HOY_STATS.estancia)}</span></div>
+      </div>
+      <p class="sec" style="margin:14px 0 4px">Entradas por hora</p>
+      <div class="chart" id="hoy-chart"></div>`;
+  },
+  onRender() { if (!built) build(); update(); },
+};
+
+/* ===================== Pestañas ===================== */
+function setTab(name, focus = false) {
+  const hist = name === 'historial';
+  document.querySelector('#tab-vivo').setAttribute('aria-selected', !hist);
+  document.querySelector('#tab-historial').setAttribute('aria-selected', hist);
+  document.querySelector('#tab-vivo').tabIndex = hist ? -1 : 0;
+  document.querySelector('#tab-historial').tabIndex = hist ? 0 : -1;
+  document.querySelector('#vista-vivo').hidden = hist;
+  document.querySelector('#vista-historial').hidden = !hist;
+  document.body.classList.toggle('is-historial', hist);
+  if (location.hash !== (hist ? '#historial' : '')) history.replaceState(null, '', hist ? '#historial' : location.pathname);
+  if (hist) renderHistorial();
+  if (focus) document.querySelector(hist ? '#tab-historial' : '#tab-vivo').focus();
+  hideTip();
+}
+document.querySelector('.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) setTab(t.id === 'tab-historial' ? 'historial' : 'vivo'); });
+document.querySelector('.tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  setTab(document.querySelector('#tab-historial').getAttribute('aria-selected') === 'true' ? 'vivo' : 'historial', true);
+});
+
+/* ===================== Vista "Historial" ===================== */
+let rango = 7;
+document.querySelector('.range').addEventListener('change', e => { rango = +e.target.value; renderHistorial(); });
+
+function renderHistorial() {
+  if (document.querySelector('#vista-historial').hidden) return;
+  const act = DIAS.slice(-rango), ant = DIAS.slice(-2 * rango, -rango);
+  const lbl = act.map(d => rango <= 7 ? diaCorto(d.fecha) : `${d.fecha.getDate()}`);
+  const largo = act.map(d => diaLargo(d.fecha));
+  const nombre = rango === 7 ? 'semana' : 'mes';
+
+  // Indicadores
+  const kp = [
+    { lbl: 'Entradas por día', v: avg(act.map(d => d.entradas)), p: avg(ant.map(d => d.entradas)), fmt: v => v.toFixed(1), serie: act.map(d => d.entradas) },
+    { lbl: 'Ingreso por día', v: avg(act.map(d => d.ingresos)), p: avg(ant.map(d => d.ingresos)), fmt: mxn0, serie: act.map(d => d.ingresos) },
+    { lbl: 'Ocupación promedio', v: avg(act.map(d => d.ocupacion)), p: avg(ant.map(d => d.ocupacion)), fmt: pct, serie: act.map(d => d.ocupacion) },
+    { lbl: 'Estancia promedio', v: avg(act.map(d => d.estancia)), p: avg(ant.map(d => d.estancia)), fmt: minFmt, serie: act.map(d => d.estancia), up: null },
+  ];
+  document.querySelector('#kpis').innerHTML = kp.map(k => `
+    <div class="kpi glass"><span class="lbl">${k.lbl}</span><span class="val">${k.fmt(k.v)}</span>
+      <div class="foot"><span>${k.up === null ? deltaHtml(k.v, k.p, true).replace(/ good| bad/, ' flat') : deltaHtml(k.v, k.p)}<span class="vs"> vs ${nombre} anterior</span></span>${spark(resample(k.serie))}</div></div>`).join('');
+
+  // Entradas e ingresos por día (dos gráficas: nunca dos ejes en una)
+  columns(document.querySelector('#ch-entradas'), { labels: lbl, longLabels: largo, values: act.map(d => d.entradas), fmt: v => `${v} entradas`, tickFmt: int, ariaLabel: 'Entradas por día' });
+  document.querySelector('#tv-entradas').innerHTML = tableHtml(['Día', 'Entradas'], act.map((d, i) => [largo[i], d.entradas]), 'Registro_Estacionamiento (hora_entrada)');
+  columns(document.querySelector('#ch-ingresos'), { labels: lbl, longLabels: largo, values: act.map(d => d.ingresos), fmt: mxn0, tickFmt: v => v >= 1000 ? `$${v / 1000}K` : `$${v}`, ariaLabel: 'Ingresos por día' });
+  document.querySelector('#tv-ingresos').innerHTML = tableHtml(['Día', 'Ingresos'], act.map((d, i) => [largo[i], mxn0(d.ingresos)]), 'vista_registro (costo)');
+
+  // Horas pico: se resalta la hora con más ocupación
+  const horas = HORAS.map((_, j) => avg(act.map(d => d.horas[j])));
+  const pico = horas.indexOf(Math.max(...horas));
+  columns(document.querySelector('#ch-horas'), { labels: HORAS.map(h => `${h}`), longLabels: HORAS.map(h => `${h}:00 – ${h + 1}:00`), values: horas,
+    fmt: v => `${v.toFixed(1)} de 4 ocupados`, tickFmt: v => `${v}`, emphasis: pico, max: 4, ariaLabel: `Horas pico. La más ocupada es de ${HORAS[pico]}:00 a ${HORAS[pico] + 1}:00.` });
+  document.querySelector('#tv-horas').innerHTML = tableHtml(['Hora', 'Cajones ocupados (promedio)'], HORAS.map((h, j) => [`${h}:00`, horas[j].toFixed(1)]), 'Ultrasonico (distancia) / Registro_Estacionamiento');
+
+  // Uso por cajón: lista de medidores, en el orden de la maqueta
+  const uso = [0, 1, 2, 3].map(j => avg(act.map(d => d.cajones[j])));
+  document.querySelector('#ch-cajones').innerHTML = BAYS.map((b, j) => `
+    <div class="meter" role="img" aria-label="Cajón ${b.id}: ocupado ${pct(uso[j])} del horario">
+      <span class="name">${b.id}</span><span class="track"><span class="fill" style="display:block;width:${uso[j] * 100}%"></span></span><span class="fig">${pct(uso[j])}</span></div>`).join('');
+  document.querySelector('#tv-cajones').innerHTML = tableHtml(['Cajón', 'Tiempo ocupado'], BAYS.map((b, j) => [b.id, pct(uso[j])]), 'Registro_Estacionamiento (por id_cajon)');
+
+  // Estancia por día
+  line(document.querySelector('#ch-estancia'), { labels: lbl, longLabels: largo, values: act.map(d => d.estancia), fmt: minFmt, tickFmt: v => `${v}`, endLabel: true, ariaLabel: 'Tiempo de estancia promedio por día' });
+  document.querySelector('#tv-estancia').innerHTML = tableHtml(['Día', 'Estancia promedio'], act.map((d, i) => [largo[i], minFmt(d.estancia)]), 'vista_registro (tiempo_minutos)');
+
+  // Luz ambiente por hora del día, con el umbral de los faros
+  const luz = Array.from({ length: 24 }, (_, h) => avg(act.map(d => d.luz[h])));
+  const horasFaros = luz.filter(v => v < UMBRAL_LUZ).length;
+  line(document.querySelector('#ch-luz'), { labels: luz.map((_, h) => `${h}`), longLabels: luz.map((_, h) => `${h}:00`), values: luz, fmt: v => `${Math.round(v)} % de luz`,
+    tickFmt: v => `${v}`, color: 'var(--viz-light)', max: 100, ref: { value: UMBRAL_LUZ, label: `Umbral de faros · ${UMBRAL_LUZ} %` },
+    ariaLabel: `Luz ambiente promedio por hora. Los faros automáticos estuvieron encendidos unas ${horasFaros} horas al día.` });
+  document.querySelector('#tv-luz').innerHTML = tableHtml(['Hora', 'Luz promedio', 'Faros (auto)'], luz.map((v, h) => [`${h}:00`, `${Math.round(v)} %`, v < UMBRAL_LUZ ? 'Encendidos' : 'Apagados']), 'Sensor_Luz (valor) / Luminaria');
+
+  // Reservaciones: una barra dividida en cumplidas y canceladas
+  const tot = act.reduce((s, d) => s + d.reservas, 0), can = Math.min(tot, act.reduce((s, d) => s + d.canceladas, 0)), cum = tot - can;
+  document.querySelector('#res-desc').textContent = `${tot} reservaciones en el periodo`;
+  document.querySelector('#ch-res').innerHTML = tot ? `
+    <div class="segbar" role="img" aria-label="Cumplidas ${cum} (${pct(cum / tot)}), canceladas ${can} (${pct(can / tot)})">
+      ${cum ? `<div style="flex:${cum};background:var(--viz-accent);color:#fff">${cum / tot > 0.15 ? pct(cum / tot) : ''}</div>` : ''}
+      ${can ? `<div style="flex:${can};background:var(--viz-muted);color:var(--text)">${can / tot > 0.15 ? pct(can / tot) : ''}</div>` : ''}
+    </div>
+    <div class="seg-legend"><span><i style="background:var(--viz-accent)"></i>Cumplidas</span><span><i style="background:var(--viz-muted)"></i>Canceladas</span></div>`
+    : '<p class="note">Sin reservaciones en el periodo.</p>';
+  document.querySelector('#tv-res').innerHTML = tableHtml(['Estado', 'Reservaciones'], [['Cumplidas', cum], ['Canceladas', can]], 'Reservacion (estado)');
+
+  // Respuesta de la maqueta (tabla Comando)
+  const cmds = act.reduce((s, d) => s + d.comandos, 0), venc = act.reduce((s, d) => s + d.vencidos, 0);
+  const lat = avg(act.map(d => d.latencia)), latAnt = avg(ant.map(d => d.latencia));
+  document.querySelector('#ch-maqueta').innerHTML = `
+    <div class="mini"><span class="lbl">Tiempo de confirmación</span><span class="val">${lat.toFixed(1)} s</span>${deltaHtml(lat, latAnt, false)}</div>
+    <div class="mini"><span class="lbl">Sin respuesta</span><span class="val">${venc} de ${cmds}</span><span class="dl">${pct(venc / cmds)} de las acciones</span></div>`;
+  document.querySelector('#tv-maqueta').innerHTML = tableHtml(['Medida', 'Valor'], [['Acciones enviadas', cmds], ['Sin respuesta (vencidas)', venc], ['Confirmación promedio', `${lat.toFixed(2)} s`]], 'Comando (estado, fecha_creacion, fecha_ejecucion)');
+}
+
+// Redibujar al cambiar el tamaño (las gráficas se miden en píxeles reales para que el texto no se escale)
+let rz;
+new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { renderHistorial(); const hc = document.querySelector('#hoy-chart'); if (hc) { hc.dataset.w = ''; DESIGN.onRender(); } }); }).observe(document.body);
+</script>
+<script src="nucleo.js"></script>
+<script>
+  const porHash = () => setTab(location.hash === '#historial' ? 'historial' : 'vivo');
+  addEventListener('hashchange', porHash);
+  if (location.hash === '#historial') porHash();
+</script>
+</body>
+</html>

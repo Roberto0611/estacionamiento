@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Propuesta B · Vidrio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mapa-base.css">
+<style>
+  /* Propuesta B: vidrio estilo Apple sobre una foto. Sin degradados: el vidrio es un color
+     translúcido + desenfoque del fondo. Colores de sistema de Apple (modo oscuro). */
+  :root {
+    --text: #F5F5F7;
+    --text-2: rgba(235, 235, 245, 0.62);
+    --text-3: rgba(235, 235, 245, 0.42);
+    --focus: #64D2FF;
+
+    --libre: #30D158;
+    --ocupado: #0A84FF;
+    --ocupado-text: #4DA3FF;
+    --reservado: #FF9F0A;
+    --sin-senal: #8E8E93;
+    --sin-senal-text: #AEAEB2;
+    --alerta: #FF453A;
+    --alerta-text: #FF6961;
+
+    --glass: rgba(30, 30, 32, 0.38);
+    --glass-2: rgba(118, 118, 128, 0.24);
+    --glass-edge: rgba(255, 255, 255, 0.13);
+    --fill-hover: rgba(255, 255, 255, 0.07);
+
+    --map-floor: rgba(255, 255, 255, 0.035);
+    --map-edge: rgba(255, 255, 255, 0.14);
+    --map-wall: rgba(255, 255, 255, 0.16);
+    --map-line: rgba(255, 255, 255, 0.24);
+    --map-paint: rgba(255, 255, 255, 0.14);
+    --map-paint-text: rgba(255, 255, 255, 0.34);
+    --map-device: rgba(255, 255, 255, 0.12);
+    --map-device-edge: rgba(255, 255, 255, 0.32);
+    --map-caseta: rgba(255, 255, 255, 0.06);
+    --sensor-edge: rgba(255, 255, 255, 0.34);
+    --ring-hover: rgba(255, 255, 255, 0.32);
+    --bay-hover: rgba(255, 255, 255, 0.04);
+    --car-glass: #06315F;
+    --faro-on: rgba(255, 214, 10, 0.22);
+    --faro-on-edge: #FFD60A;
+    --faro-lens-on: #FFF4B8;
+
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: #0C0D0F; }
+  body { margin: 0; color: var(--text); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Fondo: foto oscurecida con una capa plana (no degradado). Si no carga, queda el gris de html. */
+  .bg {
+    position: fixed; inset: 0; z-index: -1;
+    background: #0C0D0F url("https://images.unsplash.com/photo-1637970067784-927e66e07e36?fm=jpg&q=70&w=2400&auto=format&fit=crop") center / cover no-repeat;
+  }
+  .bg::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.30); }
+
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(30px) saturate(140%);
+    backdrop-filter: blur(30px) saturate(140%);
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.28);
+  }
+
+  .app { max-width: 1480px; margin: 0 auto; padding: 24px 32px 14px; height: 100vh; display: flex; flex-direction: column; gap: 18px; }
+
+  /* Encabezado */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .top h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+  .sub { margin: 6px 0 0; color: var(--text-2); font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--libre); }
+  .live.is-off .live-dot { background: var(--sin-senal); }
+  .top-actions { display: flex; align-items: center; gap: 12px; }
+  .clock { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .pill-btn {
+    height: 36px; padding: 0 16px; border-radius: 999px; cursor: pointer; font-weight: 500;
+    color: var(--text);
+  }
+  .pill-btn:hover { background: rgba(60, 60, 64, 0.6); }
+
+  .banner {
+    display: none; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 16px; font-size: 14px;
+    background: rgba(255, 69, 58, 0.18); border: 1px solid rgba(255, 69, 58, 0.4);
+    -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px);
+  }
+  .banner.is-visible { display: flex; }
+  .banner strong { color: var(--alerta-text); }
+
+  /* Rejilla */
+  .grid {
+    flex: 1; display: grid; gap: 20px; min-height: 0;
+    grid-template-columns: minmax(0, 1fr) 392px;
+    grid-template-areas: "map occ" "map tiles" "map panel";
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .card { border-radius: 28px; padding: 22px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+  .card-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .eyebrow { margin: 0 0 2px; color: var(--text-2); font-size: 13px; }
+
+  .map-card { grid-area: map; display: flex; flex-direction: column; min-width: 0; }
+  .map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .map { display: block; width: 100%; height: auto; min-width: 0; max-height: calc(100vh - 220px); transition: opacity .3s; }
+  .map.is-stale { opacity: 0.45; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-2); font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  /* Ocupación */
+  .occ { grid-area: occ; }
+  .occ-top { display: flex; align-items: baseline; justify-content: space-between; }
+  .occ { padding: 18px 20px; }
+  .occ-big { font-size: 44px; font-weight: 600; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .occ-big small { font-size: 24px; color: var(--text-2); font-weight: 500; letter-spacing: -0.01em; }
+  .occ-label { color: var(--text-2); font-size: 15px; }
+  .caps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 12px; }
+  .cap {
+    height: 34px; border-radius: 999px; border: 0; cursor: pointer; position: relative;
+    background: var(--glass-2); color: var(--text); font-size: 13px; font-weight: 600;
+    transition: background .3s, color .3s, box-shadow .15s;
+  }
+  .cap.s-libre { background: rgba(48, 209, 88, 0.22); color: #7EE59A; }
+  .cap.s-ocupado { background: var(--ocupado); color: #fff; }
+  .cap.s-reservado { background: rgba(255, 159, 10, 0.24); color: #FFC266; }
+  .cap.s-nosignal { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(142, 142, 147, 0.6); color: var(--sin-senal-text); }
+  .cap.is-selected { box-shadow: 0 0 0 2px var(--text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px;
+    border-radius: 999px; background: var(--glass-2); color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+
+  /* Mosaicos estilo Casa de Apple: se vuelven blancos cuando están "encendidos" */
+  .tiles { grid-area: tiles; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile {
+    position: relative; border-radius: 22px; min-height: 96px;
+    transition: background .3s, color .3s, box-shadow .15s;
+  }
+  .tile-main {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+    width: 100%; height: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 22px;
+    background: none; text-align: left; cursor: pointer;
+  }
+  .tile-icon {
+    width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--glass-2); color: var(--text); transition: background .3s, color .3s;
+  }
+  .tile-name { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; margin-top: 10px; }
+  .tile-state { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .tile.is-on { background: rgba(245, 245, 247, 0.92); color: #1C1C1E; }
+  .tile.is-on .tile-state { color: rgba(60, 60, 67, 0.75); }
+  .tile.is-on .tile-icon { background: rgba(0, 0, 0, 0.06); color: #1C1C1E; }
+  .tile.is-on.k-light .tile-icon { background: #FFD60A; color: #1C1C1E; }
+  .tile.is-selected { box-shadow: 0 0 0 2px var(--text); }
+  .tile.is-failed { box-shadow: 0 0 0 2px var(--alerta); }
+  .tile.is-failed .tile-state { color: var(--alerta-text); }
+  .tile.is-on.is-failed .tile-state { color: #D70015; }
+
+  .switch {
+    position: absolute; top: 12px; right: 12px; width: 51px; height: 31px; padding: 0; border: 0;
+    border-radius: 999px; background: rgba(120, 120, 128, 0.36); cursor: pointer; transition: background .25s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18); transition: transform .25s cubic-bezier(.3,.7,.3,1);
+  }
+  .switch[aria-checked="true"] { background: var(--libre); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .tile.is-on .switch:not([aria-checked="true"]) { background: rgba(120, 120, 128, 0.2); }
+  .switch[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+  .tile.is-pending .switch::after { animation: pulse 1s ease-in-out infinite; }
+
+  /* Panel de detalle */
+  .panel { grid-area: panel; overflow-y: auto; min-height: 0; }
+  .back { display: inline-flex; align-items: center; gap: 2px; margin: -4px 0 14px -6px; padding: 4px 8px 4px 4px; border: 0; border-radius: 999px; background: none; color: var(--focus); font-size: 15px; cursor: pointer; }
+  .back:hover { background: var(--fill-hover); }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .h-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .h-title.lg { font-size: 30px; font-weight: 700; letter-spacing: -0.025em; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--glass-2); font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
+  .s-libre .dot, .dot.s-libre { background: var(--libre); }
+  .s-ocupado .dot, .dot.s-ocupado { background: var(--ocupado); }
+  .s-reservado .dot, .dot.s-reservado { background: var(--reservado); }
+  .s-nosignal .dot, .dot.s-nosignal { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sin-senal); }
+  .dot.is-light-on { background: #FFD60A; }
+  .dot.is-light-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+  .pill.s-libre { color: var(--libre); } .pill.s-ocupado { color: var(--ocupado-text); }
+  .pill.s-reservado { color: var(--reservado); } .pill.s-nosignal { color: var(--sin-senal-text); }
+  .glyph { flex: none; }
+
+  .rows { list-style: none; margin: 8px -10px 0; padding: 0; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 10px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; font-size: 15px; }
+  .row:hover { background: var(--fill-hover); }
+  .row + .row, li + li .row { box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.06); }
+  .row-name { font-weight: 600; }
+  .row-val { margin-left: auto; color: var(--text-2); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 8px; }
+  .row-val.is-failed { color: var(--alerta-text); }
+  .chev { color: var(--text-3); flex: none; }
+
+  .props { display: grid; grid-template-columns: auto 1fr; margin: 18px 0 0; border-radius: 16px; background: rgba(118, 118, 128, 0.14); overflow: hidden; }
+  .props dt, .props dd { padding: 11px 14px; margin: 0; font-size: 15px; }
+  .props dt { color: var(--text-2); }
+  .props dd { text-align: right; font-variant-numeric: tabular-nums; }
+  .props dt:not(:first-of-type), .props dd:not(:first-of-type) { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+
+  .actions { display: grid; gap: 12px; margin-top: 18px; }
+  .sec { margin: 4px 0 0; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--glass-2); font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: rgba(118, 118, 128, 0.34); }
+  .btn-primary { background: #F5F5F7; color: #1C1C1E; }
+  .btn-primary:hover { background: #fff; }
+  .btn-danger { color: var(--alerta-text); }
+  .btn-sm { height: 34px; padding: 0 14px; font-size: 14px; }
+  .btn-block { width: 100%; }
+  .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+  .spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .field { display: grid; gap: 6px; }
+  .field span { color: var(--text-2); font-size: 13px; }
+  .field input { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: rgba(118, 118, 128, 0.24); color-scheme: dark; font-size: 15px; }
+  .help { margin: 0; color: var(--text-3); font-size: 13px; }
+  .note { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(118, 118, 128, 0.16); color: var(--text-2); font-size: 14px; }
+  .status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; }
+  .status.ok { color: var(--libre); }
+  .alert { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: rgba(255, 69, 58, 0.16); font-size: 14px; }
+  .alert p { margin: 0; }
+  .alert strong { display: block; color: var(--alerta-text); margin-bottom: 2px; }
+  .confirm { display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(118, 118, 128, 0.16); }
+  .confirm p { margin: 0; }
+  .confirm .btns { display: flex; gap: 8px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 10px; background: rgba(118, 118, 128, 0.24); }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+  .seg input:checked + span { background: #636366; color: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12); }
+  .seg input:focus-visible + span { outline: 2px solid var(--focus); }
+  .seg[aria-disabled="true"] span { opacity: .55; cursor: not-allowed; }
+
+  .credit { color: var(--text-3); font-size: 12px; }
+  .credit a { color: var(--text-2); }
+
+  /* Popover de simulación */
+  #sim { width: min(360px, calc(100vw - 32px)); padding: 22px; margin: auto; border-radius: 24px; color: var(--text);
+    background: rgba(30, 30, 32, 0.72); -webkit-backdrop-filter: blur(40px); backdrop-filter: blur(40px); border: 1px solid var(--glass-edge); }
+  #sim::backdrop { background: rgba(0, 0, 0, 0.35); }
+  #sim h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+  #sim fieldset { margin: 18px 0 0; padding: 0; border: 0; display: grid; gap: 8px; }
+  #sim legend { padding: 0; margin-bottom: 8px; color: var(--text-2); font-size: 13px; }
+  #sim .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--libre); }
+  #sim .foot { display: flex; justify-content: flex-end; margin-top: 22px; }
+
+  /* Mapa sobre vidrio */
+  .pat-boom-a { fill: #FFD60A; } .pat-boom-b { fill: #1C1C1E; }
+  .pat-res { fill: rgba(255, 159, 10, 0.3); } .pat-res-bg { fill: rgba(255, 159, 10, 0.06); }
+  .pat-ns { fill: rgba(174, 174, 178, 0.22); }
+  .halo { fill: rgba(255, 214, 10, 0.10); r: 112px; }
+  .bay-id { font-weight: 700; }
+  .cartel-arm text { fill: #1C1C1E; }
+
+  @keyframes pulse { 50% { opacity: .4; } }
+
+  @media (max-width: 1100px) {
+    .app { height: auto; min-height: 100vh; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "occ" "map" "tiles" "panel"; grid-template-rows: none; }
+    .map { max-height: none; }
+  }
+  @media (max-width: 700px) {
+    .app { padding: 18px 14px 16px; gap: 14px; }
+    .top h1 { font-size: 28px; }
+    .clock { display: none; }
+    .card { padding: 16px; border-radius: 24px; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .live-long { display: none; }
+    .legend { display: none; }
+    .bay-id { font-size: 40px; transform: translateY(18px); }
+    .bay-status { display: none; }
+    .paint-text, .caseta-text { font-size: 24px; }
+    .light-tag { font-size: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  /* Sin soporte de desenfoque: vidrio más opaco para que se lea */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: rgba(30, 30, 32, 0.9); } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Estacionamiento</h1>
+      <p class="sub"><span id="fecha"></span><span aria-hidden="true">·</span>
+        <span class="live" id="live"><span class="live-dot"></span><span id="live-text">En vivo</span><span class="live-long" id="live-ago"></span></span></p>
+    </div>
+    <div class="top-actions">
+      <span class="clock" id="reloj"></span>
+      <button class="pill-btn glass" popovertarget="sim">Simular</button>
+    </div>
+  </header>
+  <div class="banner" id="banner" role="status"><strong>Sin conexión con el servidor.</strong> Reintentando… Las acciones están desactivadas.</div>
+
+  <main class="grid">
+    <section class="card glass map-card" aria-label="Mapa">
+      <div class="card-head">
+        <h2 class="card-title">Maqueta</h2>
+        <div class="legend" aria-hidden="true">
+          <span><i style="background:var(--libre)"></i>Libre</span>
+          <span><i style="background:var(--ocupado)"></i>Ocupado</span>
+          <span><i style="background:var(--reservado)"></i>Reservado</span>
+          <span><i style="box-shadow:inset 0 0 0 1.5px var(--sin-senal)"></i>Sin señal</span>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <svg class="map" id="map" viewBox="0 0 768 742" role="group"
+             aria-label="Mapa de la maqueta. Usa Tab para recorrer cajones, plumas y faros, y Enter para ver su detalle."></svg>
+      </div>
+    </section>
+
+    <section class="card glass occ" id="occ" aria-label="Ocupación"></section>
+    <section class="tiles" id="tiles" aria-label="Controles"></section>
+    <aside class="card glass panel" id="panel" aria-label="Detalle" tabindex="-1"></aside>
+  </main>
+
+  <p class="credit">Foto: <a href="https://unsplash.com/photos/an-empty-parking-garage-at-night-with-lights-on-BBSk8kPRNw4">Josh McCausland</a> en Unsplash · Prototipo con datos simulados</p>
+</div>
+
+<script>
+/* Lo propio de esta propuesta: tarjeta de ocupación, mosaicos con interruptor y resumen del panel.
+   El estado, el mapa y las acciones vienen de nucleo.js. */
+const ICON_GATE = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="8" width="4" height="10" rx="1.2" fill="currentColor"/><rect x="6" y="9" width="12" height="3" rx="1.5" fill="currentColor"/></svg>';
+const ICON_FARO = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></svg>';
+const TILES = [
+  { key: 'gate:entrada', kind: 'gate', id: 'entrada', name: 'Pluma de entrada' },
+  { key: 'gate:salida',  kind: 'gate', id: 'salida',  name: 'Pluma de salida' },
+  { key: 'light:izq',    kind: 'light', id: 'izq',    name: 'Faro izquierdo' },
+  { key: 'light:der',    kind: 'light', id: 'der',    name: 'Faro derecho' },
+];
+let built = false;
+
+function build() {
+  document.querySelector('#occ').innerHTML = `
+    <p class="eyebrow">Ocupación</p>
+    <div class="occ-top">
+      <span class="occ-big"><span id="occ-n"></span><small>/4</small></span>
+      <span class="occ-label" id="occ-label"></span>
+    </div>
+    <div class="caps">${BAYS.map(b => `<button class="cap" id="cap-${b.id}" data-select="bay:${b.id}">${b.id}</button>`).join('')}</div>
+    <div class="chips"><span class="chip" id="chip-res"></span><span class="chip" id="chip-luz"></span></div>`;
+  document.querySelector('#tiles').innerHTML = TILES.map(t => `
+    <div class="tile glass k-${t.kind}" id="tile-${t.kind}-${t.id}">
+      <button class="tile-main" data-select="${t.key}">
+        <span class="tile-icon">${t.kind === 'gate' ? ICON_GATE : ICON_FARO}</span>
+        <span><span class="tile-name">${t.name}</span><span class="tile-state"></span></span>
+      </button>
+      <button class="switch" role="switch" data-toggle="${t.key}" aria-label="${t.name}: ${t.kind === 'gate' ? 'levantada' : 'encendido'}"></button>
+    </div>`).join('');
+
+  const onSelect = e => {
+    const s = e.target.closest('[data-select]');
+    if (s) { lastTrigger = s; select(s.dataset.select, { fromMap: true }); }
+  };
+  document.querySelector('#occ').addEventListener('click', onSelect);
+  document.querySelector('#tiles').addEventListener('click', e => {
+    const sw = e.target.closest('[data-toggle]');
+    if (!sw) return onSelect(e);
+    const key = sw.dataset.toggle, [kind, id] = key.split(':');
+    if (blocked(key)) return;
+    if (kind === 'gate') toggleGate(id);
+    else setLightMode(id, lightOn(state.lights[id]) ? 'off' : 'on');
+  });
+  built = true;
+}
+
+function update() {
+  const t = Date.now();
+  document.querySelector('#fecha').textContent = new Date(t).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
+  document.querySelector('#reloj').textContent = hhmm(t);
+
+  const ocupados = BAYS.filter(b => bayState(b.id) === 'ocupado').length;
+  const reservados = BAYS.filter(b => bayState(b.id) === 'reservado').length;
+  document.querySelector('#occ-n').textContent = ocupados;
+  // Libre = ni ocupado, ni reservado, ni sin señal
+  const libres = BAYS.filter(b => bayState(b.id) === 'libre').length;
+  document.querySelector('#occ-label').textContent = `${libres} ${libres === 1 ? 'lugar libre' : 'lugares libres'}`;
+  for (const b of BAYS) {
+    const el = document.querySelector(`#cap-${b.id}`), st = bayState(b.id);
+    el.className = `cap s-${st}${state.selected === `bay:${b.id}` ? ' is-selected' : ''}`;
+    el.setAttribute('aria-label', `Cajón ${b.id}: ${STATE_LABEL[st].toLowerCase()}`);
+  }
+  document.querySelector('#chip-res').textContent = `${reservados} ${reservados === 1 ? 'reservado' : 'reservados'}`;
+  document.querySelector('#chip-luz').textContent = `Luz ${state.ambient} % · ${state.ambient < UMBRAL_LUZ ? 'noche' : 'día'}`;
+
+  for (const tl of TILES) {
+    const el = document.querySelector(`#tile-${tl.kind}-${tl.id}`);
+    const p = state.pending[tl.key], f = state.failed[tl.key];
+    let on, text;
+    if (tl.kind === 'gate') { const g = state.gates[tl.id]; on = g.up; text = g.up ? 'Arriba' : 'Abajo'; }
+    else { const l = state.lights[tl.id]; on = lightOn(l); text = `${on ? 'Encendido' : 'Apagado'} · ${l.mode === 'auto' ? 'Auto' : 'Manual'}`; }
+    if (p) text = `<span class="spin" aria-hidden="true"></span>${p.phase === 'sending' ? 'Enviando…' : 'Esperando…'}`;
+    else if (f) text = 'Sin respuesta · toca para ver';
+    el.classList.toggle('is-on', on);
+    el.classList.toggle('is-pending', !!p);
+    el.classList.toggle('is-failed', !!f);
+    el.classList.toggle('is-selected', state.selected === tl.key);
+    const st = el.querySelector('.tile-state');
+    if (st.innerHTML !== text) st.innerHTML = text;
+    const sw = el.querySelector('.switch');
+    sw.setAttribute('aria-checked', on);
+    sw.setAttribute('aria-disabled', blocked(tl.key));
+  }
+}
+
+window.DESIGN = {
+  summary() {
+    const rows = BAYS.map(b => {
+      const st = bayState(b.id);
+      const val = st === 'ocupado' ? `<span data-since="${state.bays[b.id].car.since}"></span>` : esc(bayStatusText(b.id));
+      return `<li><button class="row" data-select="bay:${b.id}"><span class="dot s-${st}" aria-hidden="true"></span>
+        <span class="row-name">${b.id}</span><span class="row-val">${val}</span>${ICON_CHEV}</button></li>`;
+    }).join('');
+    return `<h2 class="h-title">Cajones</h2><ul class="rows">${rows}</ul>
+      <p class="help" style="margin-top:12px">Toca un cajón, una pluma o un faro para ver su detalle.</p>`;
+  },
+  onRender() { if (!built) build(); update(); },
+};
+</script>
+<script src="nucleo.js"></script>
+</body>
+</html>
