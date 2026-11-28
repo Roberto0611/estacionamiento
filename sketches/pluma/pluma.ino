@@ -2,21 +2,15 @@
 #include <LiquidCrystal_I2C.h>
 #include <ESP8266WiFi.h>
 #include <WiFiClient.h>
-#include <WiFiClientSecure.h>
 #include <ESP8266HTTPClient.h>
-#include <ArduinoJson.h>
-#include "secretos.h"
 
-// ---------- Wi-Fi y Gemini ----------
-// Reemplaza estos valores por los tuyos.
+// ---------- Wi-Fi ----------
 // La red debe ser compatible con Wi-Fi de 2.4 GHz.
 const char* ssid = "Tec-IoT";
 const char* password = "spotless.magnetic.bridge";
-const char* apiKey = GEMINI_API_KEY;   // está en secretos.h (no se sube al repo)
-const char* modelo = "gemini-3.8-flash";
 
 // ---------- API del estacionamiento (dashboard) ----------
-// IP de la PC donde corre la API (ipconfig). La red del Tec la puede cambiar al reconectarse.
+// IP de la PC donde corre la API: revísala con ipconfig (IPv4), la red del Tec la puede cambiar
 const char* URL_PLUMA = "http://10.22.191.37:5195/Pluma";
 
 // ---------- Pantalla LCD ----------
@@ -54,20 +48,16 @@ void detenerMotor2() {
   digitalWrite(BIN2, LOW);
 }
 
-// Conecta o reconecta el NodeMCU al Wi-Fi
-bool conectarWiFi(unsigned long tiempoMaximo = 15000) {
-  if (WiFi.status() == WL_CONNECTED) {
-    return true;
-  }
-
+// Conecta el NodeMCU al Wi-Fi (si se cae, se reconecta solo)
+void conectarWiFi() {
   Serial.println("Conectando a Wi-Fi...");
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
   WiFi.begin(ssid, password);
 
+  // Espera máximo 15 s; si no hay Wi-Fi, las plumas funcionan igual pero no se guardan los eventos
   unsigned long inicio = millis();
-
-  while (WiFi.status() != WL_CONNECTED &&
-         millis() - inicio < tiempoMaximo) {
+  while (WiFi.status() != WL_CONNECTED && millis() - inicio < 15000) {
     delay(500);
     Serial.print(".");
   }
@@ -76,11 +66,9 @@ bool conectarWiFi(unsigned long tiempoMaximo = 15000) {
     Serial.println("\nWi-Fi conectado");
     Serial.print("IP del NodeMCU: ");
     Serial.println(WiFi.localIP());
-    return true;
+  } else {
+    Serial.println("\nNo se pudo conectar al Wi-Fi");
   }
-
-  Serial.println("\nNo se pudo conectar al Wi-Fi");
-  return false;
 }
 
 // Avisa a la API que la pluma se movió, para que el dashboard la muestre al momento.
@@ -118,7 +106,7 @@ void avisarPluma(int pluma, const char* estado, int boton) {
   http.end();
 }
 
-// Mueve el motor 1 y actualiza la pantalla
+// Mueve el motor 1 (entrada) y actualiza la pantalla
 void activarMotor1() {
   Serial.println("Boton 1: activando motor 1");
 
@@ -142,7 +130,7 @@ void activarMotor1() {
   avisarPluma(1, "ABAJO", 0);     // y ya bajó
 }
 
-// Mueve el motor 2
+// Mueve el motor 2 (salida)
 void activarMotor2() {
   Serial.println("Boton 2: activando motor 2");
 
@@ -161,98 +149,6 @@ void activarMotor2() {
   avisarPluma(2, "ABAJO", 0);     // y ya bajó
 }
 
-// Muestra hasta 32 caracteres de la respuesta de Gemini en el LCD
-void mostrarRespuestaLCD(const String& texto) {
-  pantalla.clear();
-
-  pantalla.setCursor(0, 0);
-  pantalla.print(texto.substring(0, 16));
-
-  if (texto.length() > 16) {
-    pantalla.setCursor(0, 1);
-    pantalla.print(texto.substring(16, 32));
-  }
-
-  delay(5000);
-  mostrarEstacionamiento();
-}
-
-// Consulta Gemini con el evento del botón
-String consultarGemini(const String& evento) {
-  if (!conectarWiFi()) {
-    Serial.println("No se consulto Gemini: no hay Wi-Fi.");
-    return "";
-  }
-
-  WiFiClientSecure cliente;
-  cliente.setInsecure();  // Para pruebas; no verifica el certificado HTTPS
-
-  HTTPClient https;
-  https.setTimeout(20000);
-
-  String url = "https://generativelanguage.googleapis.com/v1beta/models/";
-  url += modelo;
-  url += ":generateContent";
-
-  if (!https.begin(cliente, url)) {
-    Serial.println("Error al iniciar la conexion HTTPS");
-    return "";
-  }
-
-  https.addHeader("Content-Type", "application/json");
-  https.addHeader("x-goog-api-key", apiKey);
-
-  String pregunta =
-    "Sistema de estacionamiento inteligente. ";
-  pregunta += evento;
-  pregunta +=
-    " Explica brevemente que indica esta accion. "
-    "Aclara que, sin sensores de ocupacion, no se puede confirmar "
-    "si un cajon esta ocupado.";
-
-  JsonDocument solicitud;
-  solicitud["contents"][0]["parts"][0]["text"] = pregunta;
-  solicitud["generationConfig"]["maxOutputTokens"] = 100;
-
-  String cuerpo;
-  serializeJson(solicitud, cuerpo);
-
-  Serial.println("\nConsultando Gemini...");
-  int codigoHTTP = https.POST(cuerpo);
-
-  Serial.print("Codigo HTTP: ");
-  Serial.println(codigoHTTP);
-
-  String textoRespuesta = "";
-
-  if (codigoHTTP == 200) {
-    String respuesta = https.getString();
-    JsonDocument resultado;
-
-    DeserializationError error = deserializeJson(resultado, respuesta);
-
-    if (!error &&
-        resultado["candidates"][0]["content"]["parts"][0]["text"]
-          .is<const char*>()) {
-      textoRespuesta =
-        resultado["candidates"][0]["content"]["parts"][0]["text"]
-          .as<String>();
-
-      Serial.println("\n=== RESPUESTA DE GEMINI ===");
-      Serial.println(textoRespuesta);
-    } else {
-      Serial.println("No se pudo leer la respuesta JSON de Gemini");
-      Serial.println(respuesta);
-    }
-  } else {
-    Serial.println("Error en la solicitud a Gemini:");
-    Serial.println(https.getString());
-  }
-
-  https.end();
-  return textoRespuesta;
-}
-
 void setup() {
   Serial.begin(115200);
 
@@ -267,7 +163,7 @@ void setup() {
   // Boton 1: conectado entre D6 y GND
   pinMode(BOTON_1, INPUT_PULLUP);
 
-  // Boton 2: conectado entre D8 y 3V3, como en tu codigo
+  // Boton 2: conectado entre D8 y 3V3
   pinMode(BOTON_2, INPUT);
 
   detenerMotor1();
@@ -292,15 +188,6 @@ void loop() {
     if (digitalRead(BOTON_1) == LOW) {
       activarMotor1();
 
-      String respuesta = consultarGemini(
-        "Se presiono el boton 1 y se activo el motor 1. "
-        "La pantalla mostro Bienvenido."
-      );
-
-      if (respuesta.length() > 0) {
-        mostrarRespuestaLCD(respuesta);
-      }
-
       // Espera a que suelten el boton
       while (digitalRead(BOTON_1) == LOW) {
         delay(10);
@@ -314,14 +201,6 @@ void loop() {
 
     if (digitalRead(BOTON_2) == HIGH) {
       activarMotor2();
-
-      String respuesta = consultarGemini(
-        "Se presiono el boton 2 y se activo el motor 2."
-      );
-
-      if (respuesta.length() > 0) {
-        mostrarRespuestaLCD(respuesta);
-      }
 
       // Espera a que suelten el boton
       while (digitalRead(BOTON_2) == HIGH) {

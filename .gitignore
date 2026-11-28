@@ -6,7 +6,6 @@ obj/
 
 # Secretos (cada quien tiene su copia; ver los archivos *.ejemplo)
 appsettings.Local.json
-secretos.h
 
 # Basura del sistema
 .DS_Store
