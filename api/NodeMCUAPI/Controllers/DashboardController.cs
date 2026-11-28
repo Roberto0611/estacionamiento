@@ -7,7 +7,7 @@ namespace NodeMCUAPI.Controllers
     [Route("[controller]")]
     public class DashboardController : Controller
     {
-        // Igual que vista_cajon: menos de 10 cm = hay carro
+        // Menos de esto = hay carro
         const double UMBRAL_CM = 15;   // igual que el LED del cajón en el sketch de los ultrasónicos (<= 15 cm)
         // Qué pluma es cuál (Actuador.tipo_actuador). Cambiar aquí si el equipo dice lo contrario.
         const string PLUMA_ENTRADA = "Pluma 1";
