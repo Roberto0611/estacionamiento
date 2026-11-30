@@ -24,7 +24,7 @@ La API escucha en los puertos 5195 y 46555.
 |---|---|---|
 | `luz` | Fotorresistencia y faro (LED RGB). Se prende arriba de 1010 y se apaga abajo de 990 | `POST /Luz` |
 | `luz_sin_db` | Igual que `luz`, pero sin guardar nada | — |
-| `pluma` | Botones, plumas y LCD | `POST /Pluma` |
+| `pluma` | Botones, plumas y LCD. Cada segundo pregunta si el dashboard pidió levantar una | `POST /Pluma`, `GET /Comando/pendiente` |
 | `ultrasonicos_a1_a2` | Ultrasónicos de A1 (sensor 7) y A2 (sensor 6), y el servo del cartel | `POST /Ultrasonic`, `POST /Servo` |
 | `ultrasonicos_a3_a4` | Ultrasónicos de A3 (sensor 5) y A4 (sensor 8) | `POST /Ultrasonic` |
 | `bomba` | Sensor de temperatura DHT11 (sensor 2), bomba de agua (en la base es el Ventilador) y buzzer. Se prenden de 24 °C para arriba | `POST /Temperature` |

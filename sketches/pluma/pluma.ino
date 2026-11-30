@@ -11,7 +11,15 @@ const char* password = "spotless.magnetic.bridge";
 
 // ---------- API del estacionamiento (dashboard) ----------
 // IP de la PC donde corre la API: revísala con ipconfig (IPv4), la red del Tec la puede cambiar
-const char* URL_PLUMA = "http://10.22.191.37:5195/Pluma";
+#define URL_API "http://10.22.191.37:5195"
+const char* URL_PLUMA = URL_API "/Pluma";
+
+// Órdenes del dashboard: se pregunta cada segundo. 2 y 3 son los id_actuador de las plumas (tabla Actuador)
+const int ACTUADOR_1 = 2;
+const int ACTUADOR_2 = 3;
+const char* URL_COMANDO = URL_API "/Comando/pendiente?actuadores=2&actuadores=3";
+const unsigned long INTERVALO_COMANDO = 1000;
+unsigned long ultimaPregunta = 0;
 
 // ---------- Pantalla LCD ----------
 LiquidCrystal_I2C pantalla(0x27, 16, 2);
@@ -73,8 +81,9 @@ void conectarWiFi() {
 
 // Avisa a la API que la pluma se movió, para que el dashboard la muestre al momento.
 // pluma: 1 o 2 · estado: "ARRIBA" o "ABAJO" · boton: 1 o 2 si lo pidió un botón, 0 si no.
+// comando: id de la orden del dashboard que se cumplió, 0 si no hubo.
 // La API responde en milisegundos; si no contesta en 1.5 s, se sigue adelante sin frenar la pluma.
-void avisarPluma(int pluma, const char* estado, int boton) {
+void avisarPluma(int pluma, const char* estado, int boton, int comando) {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("Sin Wi-Fi: no se guardó el evento de la pluma");
     return;
@@ -91,7 +100,8 @@ void avisarPluma(int pluma, const char* estado, int boton) {
   http.addHeader("Content-Type", "application/json");
 
   String cuerpo = String("{\"pluma\":") + pluma + ",\"estado\":\"" + estado + "\",\"boton\":" +
-                  (boton > 0 ? String(boton) : String("null")) + "}";
+                  (boton > 0 ? String(boton) : String("null")) + ",\"comando\":" +
+                  (comando > 0 ? String(comando) : String("null")) + "}";
   int codigo = http.POST(cuerpo);
   Serial.print("API pluma ");
   Serial.print(cuerpo);
@@ -106,15 +116,16 @@ void avisarPluma(int pluma, const char* estado, int boton) {
   http.end();
 }
 
-// Mueve el motor 1 (entrada) y actualiza la pantalla
-void activarMotor1() {
-  Serial.println("Boton 1: activando motor 1");
+// Mueve el motor 1 (entrada) y actualiza la pantalla.
+// boton = 1 si lo pidió el botón; comando = id si lo pidió el dashboard
+void activarMotor1(int boton, int comando) {
+  Serial.println(comando > 0 ? "Dashboard: activando motor 1" : "Boton 1: activando motor 1");
 
   digitalWrite(AIN1, HIGH);
   digitalWrite(AIN2, LOW);
   delay(100);
   detenerMotor1();
-  avisarPluma(1, "ARRIBA", 1);    // la pluma de entrada ya subió
+  avisarPluma(1, "ARRIBA", boton, comando);    // la pluma de entrada ya subió
 
   pantalla.clear();
   pantalla.setCursor(0, 0);
@@ -127,18 +138,18 @@ void activarMotor1() {
   digitalWrite(AIN2, HIGH);
   delay(100);
   detenerMotor1();
-  avisarPluma(1, "ABAJO", 0);     // y ya bajó
+  avisarPluma(1, "ABAJO", 0, 0);     // y ya bajó
 }
 
 // Mueve el motor 2 (salida)
-void activarMotor2() {
-  Serial.println("Boton 2: activando motor 2");
+void activarMotor2(int boton, int comando) {
+  Serial.println(comando > 0 ? "Dashboard: activando motor 2" : "Boton 2: activando motor 2");
 
   digitalWrite(BIN1, HIGH);
   digitalWrite(BIN2, LOW);
   delay(100);
   detenerMotor2();
-  avisarPluma(2, "ARRIBA", 2);    // la pluma de salida ya subió
+  avisarPluma(2, "ARRIBA", boton, comando);    // la pluma de salida ya subió
 
   delay(5000);
 
@@ -146,7 +157,32 @@ void activarMotor2() {
   digitalWrite(BIN2, HIGH);
   delay(100);
   detenerMotor2();
-  avisarPluma(2, "ABAJO", 0);     // y ya bajó
+  avisarPluma(2, "ABAJO", 0, 0);     // y ya bajó
+}
+
+// Pregunta a la API si el dashboard pidió levantar una pluma. Contesta "idComando idActuador accion", o 204 si no hay nada.
+// Espera máximo 0.7 s para no dejar de atender los botones si el Wi-Fi anda lento.
+void revisarComandos() {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  WiFiClient cliente;
+  HTTPClient http;
+  http.setReuse(false);
+  http.setTimeout(700);
+  if (!http.begin(cliente, URL_COMANDO)) return;
+
+  int codigo = http.GET();
+  String respuesta = codigo == 200 ? http.getString() : String();
+  http.end();
+  if (codigo != 200) return;
+
+  int comando = 0, actuador = 0;
+  char accion[21] = "";
+  if (sscanf(respuesta.c_str(), "%d %d %20s", &comando, &actuador, accion) != 3) return;
+  if (strcmp(accion, "levantar") != 0) return;
+
+  if (actuador == ACTUADOR_1) activarMotor1(0, comando);
+  else if (actuador == ACTUADOR_2) activarMotor2(0, comando);
 }
 
 void setup() {
@@ -186,7 +222,7 @@ void loop() {
     delay(40);
 
     if (digitalRead(BOTON_1) == LOW) {
-      activarMotor1();
+      activarMotor1(1, 0);
 
       // Espera a que suelten el boton
       while (digitalRead(BOTON_1) == LOW) {
@@ -200,12 +236,18 @@ void loop() {
     delay(40);
 
     if (digitalRead(BOTON_2) == HIGH) {
-      activarMotor2();
+      activarMotor2(2, 0);
 
       // Espera a que suelten el boton
       while (digitalRead(BOTON_2) == HIGH) {
         delay(10);
       }
     }
+  }
+
+  // Órdenes del dashboard
+  if (millis() - ultimaPregunta >= INTERVALO_COMANDO) {
+    revisarComandos();
+    ultimaPregunta = millis();
   }
 }

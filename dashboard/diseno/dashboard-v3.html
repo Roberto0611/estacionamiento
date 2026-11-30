@@ -927,8 +927,31 @@ function entrarModoReal() {
   document.querySelector('#fuente').textContent = 'Datos reales · entradas, estancias e ingresos se calculan con el sensor ultrasónico';
   document.querySelector('#hist-nota').textContent = 'Datos reales de la base · se compara contra el periodo anterior';
 }
+// Manda la orden a la maqueta y espera a que el NodeMCU confirme. Si algo falla, lanza un Error con el motivo.
+const ACTUADOR_PLUMA = { entrada: 2, salida: 3 };
+state.mandarPluma = async (id, esperando) => {
+  let r;
+  try {
+    r = await fetch('Comando', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idActuador: ACTUADOR_PLUMA[id], accion: 'levantar' }) });
+  } catch { throw new Error('No hay conexión con el servidor.'); }
+  if (!r.ok) throw new Error((await r.text()) || 'No se pudo guardar la orden.');
+  const { idComando } = await r.json();
+  esperando();
+  for (const limite = Date.now() + 18000; Date.now() < limite;) {
+    await new Promise(ok => setTimeout(ok, 700));
+    const c = await fetch(`Comando/${idComando}`, { cache: 'no-store' })
+      .then(x => x.ok ? x.json() : { estado: 'reemplazado' }).catch(() => null);
+    if (c?.estado === 'ejecutado') return;
+    if (c?.estado === 'vencido') throw new Error('La pluma no recogió la orden. Revisa que su NodeMCU esté prendido.');
+    if (c?.estado === 'reemplazado') throw new Error('Se canceló: llegó una orden más nueva o se reinició el servidor.');
+    if (c?.estado === 'sin_confirmar') break;
+  }
+  throw new Error('La pluma no confirmó la orden. Puede que sí se haya movido.');
+};
+
 function aplicarEstado(e) {
-  const t = Date.now();
+  const t = Date.now(), ahoraApi = Date.parse(e.ahora);
   for (const c of e.cajones) {
     const id = BAYS[c.id - 1]?.id, b = state.bays[id];
     if (!b) continue;
@@ -944,9 +967,11 @@ function aplicarEstado(e) {
     const g = state.gates[k];
     if (!g || !p) continue;
     const f = Date.parse(p.fecha);
+    // Recién confirmada: una consulta que ya venía en camino todavía puede decir "abajo"
+    if (g.operador && t - g.operador < 3000 && !plumaArriba(p.estado)) continue;
     const nuevo = g.changed && f > g.changed;   // llegó después de abrir el dashboard
     g.changed = f;
-    g.by = 'Botón de la maqueta';
+    g.by = g.operador && Math.abs(f - g.operador) < 12000 ? 'Dashboard' : 'Botón de la maqueta';
     if (/ciclo/.test(p.estado)) {
       // La pluma solo guarda "CICLO_COMPLETADO" (subió y volvió a bajar). Al llegar uno nuevo,
       // el mapa repite el ciclo: sube, espera 3 s y baja.
@@ -955,7 +980,7 @@ function aplicarEstado(e) {
         clearTimeout(g.timer);
         g.timer = setTimeout(() => { g.up = false; g.timer = null; render(); }, 3000);
       } else if (!g.timer) g.up = false;
-    } else g.up = plumaArriba(p.estado);
+    } else g.up = plumaArriba(p.estado) && ahoraApi - f < 15000;   // baja sola a los 5 s; si se perdió ese aviso, no se queda arriba
   }
   state.luzSinDatos = !e.luz;
   // Misma regla que el sketch del NodeMCU: prende arriba de 1010, apaga abajo de 990, en medio se queda como estaba

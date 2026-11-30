@@ -290,10 +290,13 @@ function flashStatus(key) {
   const t = state.flash[key];
   return t ? `<p class="status ok">Confirmado por la maqueta · ${hhmm(t)}</p>` : '';
 }
-const offNote = () => state.sim.apiDown ? '<p class="note">Sin conexión con el servidor: las acciones están desactivadas.</p>'
-  : state.real ? '<p class="note">Mandar órdenes a la maqueta estará disponible cuando exista la tabla Comando (Fase 2).</p>' : '';
-// Con datos reales todavía no hay cómo mandar órdenes a la maqueta (falta la tabla Comando)
-const blocked = key => state.sim.apiDown || !!state.real || !!state.pending[key];
+const offNote = key => state.sim.apiDown ? '<p class="note">Sin conexión con el servidor: las acciones están desactivadas.</p>'
+  : !state.real ? ''
+  : key?.startsWith('gate:') ? '<p class="note">La pluma sube, espera 5 s y baja sola.</p>'
+  : '<p class="note">Todavía no se puede controlar desde aquí.</p>';
+// Con datos reales solo se pueden levantar las plumas (tabla Comando); como bajan solas, arriba no hay nada que pedir
+const blocked = key => state.sim.apiDown || !!state.pending[key]
+  || (!!state.real && (!key.startsWith('gate:') || state.gates[key.slice(5)].up));
 
 function panelSummary() {
   const ocupados = BAYS.filter(b => bayState(b.id) === 'ocupado').length;
@@ -391,7 +394,7 @@ function panelBay(id) {
 function panelGate(id) {
   const g = state.gates[id], key = `gate:${id}`, p = state.pending[key];
   // El botón mismo cuenta el progreso; no hace falta otra línea de estado debajo.
-  const label = p ? (p.phase === 'sending' ? 'Enviando…' : 'Esperando a la maqueta…') : (g.up ? 'Bajar pluma' : 'Levantar pluma');
+  const label = p ? (p.phase === 'sending' ? 'Enviando…' : 'Esperando a la maqueta…') : (!g.up ? 'Levantar pluma' : state.real ? 'Baja sola…' : 'Bajar pluma');
   return `
     <button class="back" data-action="back">${ICON_BACK}Resumen</button>
     <p class="eyebrow">Pluma</p>
@@ -404,7 +407,7 @@ function panelGate(id) {
     <div class="actions">
       <button class="btn btn-primary btn-block" data-action="gate" data-id="${id}" aria-disabled="${blocked(key)}">
         ${p ? '<span class="spin" aria-hidden="true"></span>' : ''}${label}</button>
-      ${failedAlert(key)}${flashStatus(key)}${offNote()}
+      ${failedAlert(key)}${flashStatus(key)}${offNote(key)}
     </div>`;
 }
 
@@ -475,24 +478,24 @@ function updateTicks() {
 
 function render() { renderMap(); renderTop(); renderPanel(); DESIGN.onRender?.(false); }
 
-/* ===================== Acciones (simulan la tabla Comando) ===================== */
+/* ===================== Acciones =====================
+   Con spec.enviar, la orden va a la maqueta de verdad; sin él, se simula la tabla Comando. */
 function command(key, spec) {
   if (state.sim.apiDown || state.pending[key]) return;
   delete state.failed[key];
   delete state.flash[key];
   state.pending[key] = { phase: 'sending', target: spec.target };
   render();
-  setTimeout(() => {
+  const esperando = () => {
     if (!state.pending[key]) return;
     state.pending[key].phase = 'waiting';
     render();
-  }, 500);
-  const fails = state.sim.deviceDown;
-  setTimeout(() => {
+  };
+  const terminar = error => {
     delete state.pending[key];
-    if (fails) {
-      state.failed[key] = { msg: spec.fail(), spec };
-      announce(`La maqueta no respondió. ${spec.fail()}`);
+    if (error) {
+      state.failed[key] = { msg: error, spec };
+      announce(`La maqueta no respondió. ${error}`);
     } else {
       spec.run();
       state.flash[key] = Date.now();
@@ -500,14 +503,19 @@ function command(key, spec) {
       announce(spec.ok);
     }
     render();
-  }, fails ? TIMEOUT_MAQUETA : 1200 + Math.random() * 800);
+  };
+  if (spec.enviar) { spec.enviar(esperando).then(() => terminar(null), e => terminar(e.message)); return; }
+  setTimeout(esperando, 500);
+  const fails = state.sim.deviceDown;
+  setTimeout(() => terminar(fails ? spec.fail() : null), fails ? TIMEOUT_MAQUETA : 1200 + Math.random() * 800);
 }
 
 function toggleGate(id) {
   const g = state.gates[id], target = !g.up;
   command(`gate:${id}`, {
     target,
-    run: () => { g.up = target; g.changed = Date.now(); g.by = 'Operador'; },
+    enviar: state.real ? esperando => state.mandarPluma(id, esperando) : null,
+    run: () => { g.up = target; g.changed = Date.now(); g.by = 'Operador'; g.operador = Date.now(); },
     ok: `${g.nombre} ${target ? 'arriba' : 'abajo'}`,
     fail: () => `La pluma sigue ${g.up ? 'arriba' : 'abajo'}.`,
   });
@@ -585,7 +593,7 @@ panel.addEventListener('click', e => {
   if (act === 'cancel-ask') { state.confirmCancel = true; render(); $('[data-action="cancel-no"]', panel)?.focus(); }
   if (act === 'cancel-no') { state.confirmCancel = false; render(); $('[data-action="cancel-ask"]', panel)?.focus(); }
   if (act === 'cancel-yes') cancelReservation();
-  if (act === 'retry') { const f = state.failed[a.dataset.key]; if (f) command(a.dataset.key, f.spec); }
+  if (act === 'retry') { const f = state.failed[a.dataset.key]; if (f && !blocked(a.dataset.key)) command(a.dataset.key, f.spec); }
 });
 panel.addEventListener('change', e => {
   if (e.target.name !== 'mode') return;
