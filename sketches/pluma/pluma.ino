@@ -14,11 +14,11 @@ const char* password = "spotless.magnetic.bridge";
 #define URL_API "http://10.22.191.37:5195"
 const char* URL_PLUMA = URL_API "/Pluma";
 
-// Órdenes del dashboard: se pregunta cada segundo. 2 y 3 son los id_actuador de las plumas (tabla Actuador)
+// Órdenes del dashboard: se pregunta cada medio segundo. 2 y 3 son los id_actuador de las plumas (tabla Actuador)
 const int ACTUADOR_1 = 2;
 const int ACTUADOR_2 = 3;
 const char* URL_COMANDO = URL_API "/Comando/pendiente?actuadores=2&actuadores=3";
-const unsigned long INTERVALO_COMANDO = 1000;
+const unsigned long INTERVALO_COMANDO = 500;
 unsigned long ultimaPregunta = 0;
 
 // ---------- Pantalla LCD ----------

@@ -110,7 +110,8 @@ namespace NodeMCUAPI.Controllers
                    WHERE a.tipo_actuador = @ps ORDER BY e.id_evento DESC LIMIT 1)
                 UNION ALL (SELECT 'ventilador', estado, NULL, fecha_hora FROM Ventilador ORDER BY id_evento DESC LIMIT 1)
                 UNION ALL (SELECT 'temperatura', NULL, valor, fecha_hora FROM Temperatura ORDER BY id_lectura DESC LIMIT 1)
-                UNION ALL (SELECT 'luz', NULL, valor, fecha_hora FROM Sensor_Luz ORDER BY id_lectura DESC LIMIT 1)",
+                UNION ALL (SELECT 'luz', NULL, valor, fecha_hora FROM Sensor_Luz ORDER BY id_lectura DESC LIMIT 1)
+                UNION ALL (SELECT 'faros', (" + ComandoController.SQL_MODO + @"), NULL, UTC_TIMESTAMP())",
                 ("@pe", PLUMA_ENTRADA), ("@ps", PLUMA_SALIDA))
                 .ToDictionary(f => (string)f[0]!, f => f);
             var tablaDe = new Dictionary<string, string> { ["entrada"] = "Pluma", ["salida"] = "Pluma", ["ventilador"] = "Ventilador", ["temperatura"] = "Temperatura", ["luz"] = "Sensor_Luz" };
@@ -127,6 +128,7 @@ namespace NodeMCUAPI.Controllers
                 ventilador = Evento("ventilador"),
                 temperatura = Lectura("temperatura"),
                 luz = Lectura("luz"),
+                modoFaros = ultimos["faros"][1] as string ?? "automatico",
             });
         }
 

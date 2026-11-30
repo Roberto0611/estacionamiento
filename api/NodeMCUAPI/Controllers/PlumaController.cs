@@ -30,6 +30,7 @@ namespace NodeMCUAPI.Controllers
 
             // Estas tablas guardan hora de Monterrey (igual que los datos que ya tenían)
             var ahora = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DashboardController.Zona);
+            if (e.comando != null) ComandoController.Confirmar(e.comando.Value);
             _ = Task.Run(() =>
             {
                 try
@@ -64,7 +65,6 @@ namespace NodeMCUAPI.Controllers
                         cmd.ExecuteNonQuery();
                     }
                     tx.Commit();
-                    if (e.comando != null) ComandoController.Confirmar(e.comando.Value);
                 }
                 catch (Exception ex)
                 {

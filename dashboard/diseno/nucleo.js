@@ -247,7 +247,7 @@ function renderMap() {
     el.setAttribute('aria-label', `${gt.nombre}, ${gt.up ? 'arriba' : 'abajo'}`);
   }
   for (const [id, l] of Object.entries(state.lights)) {
-    const el = $(`#light-${id}`), key = `light:${id}`;
+    const el = $(`#light-${id}`), key = el.dataset.select;   // si los faros están conectados juntos, comparten la misma clave
     el.classList.toggle('is-on', lightOn(l));
     el.classList.toggle('is-manual', l.mode !== 'auto');
     el.classList.toggle('is-pending', !!state.pending[key]);
@@ -293,10 +293,12 @@ function flashStatus(key) {
 const offNote = key => state.sim.apiDown ? '<p class="note">Sin conexión con el servidor: las acciones están desactivadas.</p>'
   : !state.real ? ''
   : key?.startsWith('gate:') ? '<p class="note">La pluma sube, espera 5 s y baja sola.</p>'
+  : key?.startsWith('light:') ? ''
   : '<p class="note">Todavía no se puede controlar desde aquí.</p>';
-// Con datos reales solo se pueden levantar las plumas (tabla Comando); como bajan solas, arriba no hay nada que pedir
+// Con datos reales se controlan las plumas y los faros (tabla Comando), el cartel todavía no.
+// Las plumas bajan solas: mientras están arriba no hay nada que pedir.
 const blocked = key => state.sim.apiDown || !!state.pending[key]
-  || (!!state.real && (!key.startsWith('gate:') || state.gates[key.slice(5)].up));
+  || (!!state.real && (key === 'cartel' || !!state.gates[key.split(':')[1]]?.up));
 
 function panelSummary() {
   const ocupados = BAYS.filter(b => bayState(b.id) === 'ocupado').length;
@@ -434,7 +436,7 @@ function panelLight(id) {
       <h3 class="sec">Modo</h3>
       <div class="seg" role="radiogroup" aria-label="Modo del faro" aria-disabled="${lock}">${opts}</div>
       <p class="help">${help}</p>
-      ${pendingStatus(key)}${failedAlert(key)}${flashStatus(key)}${offNote()}
+      ${pendingStatus(key)}${failedAlert(key)}${flashStatus(key)}${offNote(key)}
     </div>`;
 }
 
@@ -514,7 +516,7 @@ function toggleGate(id) {
   const g = state.gates[id], target = !g.up;
   command(`gate:${id}`, {
     target,
-    enviar: state.real ? esperando => state.mandarPluma(id, esperando) : null,
+    enviar: state.real ? esperando => state.mandar(`gate:${id}`, 'levantar', esperando) : null,
     run: () => { g.up = target; g.changed = Date.now(); g.by = 'Operador'; g.operador = Date.now(); },
     ok: `${g.nombre} ${target ? 'arriba' : 'abajo'}`,
     fail: () => `La pluma sigue ${g.up ? 'arriba' : 'abajo'}.`,
@@ -525,7 +527,8 @@ function setLightMode(id, mode) {
   if (mode === l.mode) return;
   command(`light:${id}`, {
     target: mode,
-    run: () => { l.mode = mode; },
+    enviar: state.real ? esperando => state.mandar(`light:${id}`, { auto: 'automatico', on: 'encender', off: 'apagar' }[mode], esperando) : null,
+    run: () => { l.mode = mode; l.operador = Date.now(); },
     ok: `${l.nombre} en modo ${MODE_LABEL[mode].toLowerCase()}`,
     fail: () => `El faro sigue en ${MODE_LABEL[l.mode].toLowerCase()}.`,
   });

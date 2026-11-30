@@ -7,7 +7,8 @@ namespace NodeMCUAPI.Controllers
     //   POST /Comando                                       el dashboard pide algo
     //   GET  /Comando/pendiente?actuadores=2&actuadores=3   el NodeMCU pregunta si hay algo para él
     //   GET  /Comando/{id}                                  el dashboard pregunta cómo va su orden
-    // La confirmación llega con el evento del aparato (POST /Pluma con "comando").
+    //   GET  /Comando/modo                                  los faros preguntan su modo al prender
+    // La confirmación llega con el evento del aparato (POST /Pluma o POST /Luminaria, con "comando").
     //
     // ponytail: la última orden de cada aparato vive en memoria, para contestarle al NodeMCU en milisegundos
     // (la base tarda ~250 ms). Si la API se reinicia se olvidan las pendientes, que de todos modos vencen en 10 s.
@@ -27,7 +28,13 @@ namespace NodeMCUAPI.Controllers
 
         const int VENCE_S = 10;        // si en este tiempo el NodeMCU no la recoge, ya no se entrega
         const int CONFIRMA_S = 15;     // si la recogió, tiempo total para que confirme
-        static readonly Dictionary<int, string[]> ACCIONES = new() { [2] = new[] { "levantar" }, [3] = new[] { "levantar" } };
+        // Los dos faros están conectados juntos: se mandan como uno solo, con el id del izquierdo
+        internal const int FAROS = 9, FARO_DERECHO = 10;
+        static readonly Dictionary<int, string[]> ACCIONES = new()
+        {
+            [2] = new[] { "levantar" }, [3] = new[] { "levantar" },
+            [FAROS] = new[] { "automatico", "encender", "apagar" },
+        };
         static readonly Dictionary<int, Orden> ultimas = new();   // por actuador
         static readonly object candado = new();
 
@@ -43,7 +50,7 @@ namespace NodeMCUAPI.Controllers
         public IActionResult Post([FromBody] Pedido p)
         {
             if (p?.accion == null || !ACCIONES.TryGetValue(p.idActuador, out var validas) || !validas.Contains(p.accion))
-                return BadRequest("Se espera { idActuador: 2|3, accion: \"levantar\" }");
+                return BadRequest("Se espera { idActuador: 2|3, accion: \"levantar\" } o { idActuador: 9, accion: \"automatico\"|\"encender\"|\"apagar\" }");
 
             int id;
             try
@@ -100,6 +107,17 @@ namespace NodeMCUAPI.Controllers
             return NoContent();
         }
 
+        // El modo de los faros es su última orden ejecutada. El NodeMCU lo pregunta al prender, para no perderlo si se reinicia.
+        internal const string SQL_MODO = "SELECT accion FROM Comando WHERE id_actuador = 9 AND estado = 'ejecutado' ORDER BY fecha_ejecucion DESC, id_comando DESC LIMIT 1";
+        [HttpGet("modo")]
+        public IActionResult Modo()
+        {
+            using var con = new MySqlConnection(cs);
+            con.Open();
+            using var cmd = new MySqlCommand(SQL_MODO, con);
+            return Content(cmd.ExecuteScalar() as string ?? "automatico", "text/plain");
+        }
+
         [HttpGet("{id:int}")]
         public IActionResult Get(int id)
         {
@@ -114,7 +132,8 @@ namespace NodeMCUAPI.Controllers
             }
         }
 
-        // La llama PlumaController cuando ya guardó el evento
+        // La llaman PlumaController y LuminariaController en cuanto el NodeMCU avisa que ya se movió, sin esperar a la base:
+        // así el dashboard lo muestra de inmediato. El evento se guarda después.
         internal static void Confirmar(int id)
         {
             lock (candado)

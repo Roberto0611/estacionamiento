@@ -142,6 +142,7 @@
 
   .tiles { grid-area: tiles; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .tile { position: relative; border-radius: 22px; min-height: 96px; transition: background .3s, color .3s, box-shadow .15s; }
+  .tile.k-light { grid-column: 1 / -1; }
   .tile-main { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; width: 100%; height: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 22px; background: none; text-align: left; cursor: pointer; }
   .tile-icon { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--glass-2); transition: background .3s, color .3s; }
   .tile-name { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; margin-top: 10px; }
@@ -662,8 +663,7 @@ const ICON_FARO = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="
 const TILES = [
   { key: 'gate:entrada', kind: 'gate', id: 'entrada', name: 'Pluma de entrada' },
   { key: 'gate:salida',  kind: 'gate', id: 'salida',  name: 'Pluma de salida' },
-  { key: 'light:izq',    kind: 'light', id: 'izq',    name: 'Faro izquierdo' },
-  { key: 'light:der',    kind: 'light', id: 'der',    name: 'Faro derecho' },
+  { key: 'light:izq',    kind: 'light', id: 'izq',    name: 'Faros' },   // los dos están conectados juntos
 ];
 let built = false, prevOcupados = null;
 
@@ -727,9 +727,9 @@ function update() {
   }
   document.querySelector('#occ-label').textContent += reservados ? ` · ${reservados} ${reservados === 1 ? 'reservado' : 'reservados'}` : '';
   const viejo = f => f && Date.now() - f > 10 * MIN ? ` (${haceTexto(f)})` : '';
-  const farosAuto = state.faroAuto ?? state.ambient < UMBRAL_LUZ;
-  document.querySelector('#luz').textContent = state.luzSinDatos ? 'Sensor de luz sin datos'
-    : `Faros ${farosAuto ? 'encendidos' : 'apagados'}${viejo(state.luzFecha)}`;
+  const faros = state.lights.izq, farosManual = faros.mode !== 'auto';
+  document.querySelector('#luz').textContent = state.luzSinDatos && !farosManual ? 'Sensor de luz sin datos'
+    : `Faros ${lightOn(faros) ? 'encendidos' : 'apagados'}${farosManual ? ' (manual)' : ''}${viejo(state.luzFecha)}`;
   const clima = document.querySelector('#clima');
   clima.textContent = state.temp == null ? 'Temperatura sin datos'
     : `${state.temp.toFixed(1)}\u00a0°C · bomba ${state.vent ? 'encendida' : 'apagada'}${viejo(state.tempFecha)}`;
@@ -740,13 +740,15 @@ function update() {
     const e = document.querySelector(`#tile-${tl.kind}-${tl.id}`), p = state.pending[tl.key], f = state.failed[tl.key];
     let on, text;
     if (tl.kind === 'gate') { const g = state.gates[tl.id]; on = g.up; text = g.up ? 'Arriba' : 'Abajo'; }
-    else { const l = state.lights[tl.id]; on = lightOn(l); text = `${on ? 'Encendido' : 'Apagado'} · ${l.mode === 'auto' ? 'Auto' : 'Manual'}`; }
+    else { const l = state.lights[tl.id]; on = lightOn(l); text = `${on ? 'Encendidos' : 'Apagados'} · ${l.mode === 'auto' ? 'Auto' : 'Manual'}`; }
     if (p) text = `<span class="spin" aria-hidden="true"></span>${p.phase === 'sending' ? 'Enviando…' : 'Esperando…'}`;
     else if (f) text = 'Sin respuesta · toca para ver';
     e.classList.toggle('is-on', on); e.classList.toggle('is-pending', !!p); e.classList.toggle('is-failed', !!f);
     e.classList.toggle('is-selected', state.selected === tl.key);
     const st = e.querySelector('.tile-state'); if (st.innerHTML !== text) st.innerHTML = text;
-    const sw = e.querySelector('.switch'); sw.setAttribute('aria-checked', on); sw.setAttribute('aria-disabled', blocked(tl.key));
+    const sw = e.querySelector('.switch');
+    // El interruptor se mueve al dar clic; el texto y el mapa cambian hasta que la maqueta confirma
+    sw.setAttribute('aria-checked', p && p.target !== 'auto' ? p.target === true || p.target === 'on' : on); sw.setAttribute('aria-disabled', blocked(tl.key));
   }
 
   // En el resumen, el panel no se desplaza: la gráfica de hoy toma el alto que quede libre.
@@ -916,6 +918,11 @@ const plumaArriba = s => /arriba|abiert|levant|subi/.test(s || '');
 const cartelVisible = s => /visible|mostr|reserv|^habilitad|^activ|abajo/.test(s || '');
 const ventEncendido = s => /^encend|^on$|^activ/.test(s || '');
 
+// Los dos faros están conectados juntos en la maqueta: comparten estado y cualquiera de los dos abre el mismo panel
+Object.assign(state.lights.izq, { nombre: 'Faros', corto: 'Faros' });
+state.lights.der = state.lights.izq;
+document.querySelector('#light-der').dataset.select = 'light:izq';
+
 function entrarModoReal() {
   state.real = true;
   for (const b of Object.values(state.bays)) b.reserva = null;
@@ -928,26 +935,31 @@ function entrarModoReal() {
   document.querySelector('#hist-nota').textContent = 'Datos reales de la base · se compara contra el periodo anterior';
 }
 // Manda la orden a la maqueta y espera a que el NodeMCU confirme. Si algo falla, lanza un Error con el motivo.
-const ACTUADOR_PLUMA = { entrada: 2, salida: 3 };
-state.mandarPluma = async (id, esperando) => {
+const DESTINOS = {
+  'gate:entrada': { actuador: 2, de: 'la pluma' },
+  'gate:salida': { actuador: 3, de: 'la pluma' },
+  'light:izq': { actuador: 9, de: 'los faros' },
+};
+state.mandar = async (key, accion, esperando) => {
+  const { actuador, de } = DESTINOS[key];
   let r;
   try {
     r = await fetch('Comando', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idActuador: ACTUADOR_PLUMA[id], accion: 'levantar' }) });
+      body: JSON.stringify({ idActuador: actuador, accion }) });
   } catch { throw new Error('No hay conexión con el servidor.'); }
   if (!r.ok) throw new Error((await r.text()) || 'No se pudo guardar la orden.');
   const { idComando } = await r.json();
   esperando();
   for (const limite = Date.now() + 18000; Date.now() < limite;) {
-    await new Promise(ok => setTimeout(ok, 700));
+    await new Promise(ok => setTimeout(ok, 200));   // la API contesta de memoria, sin ir a la base
     const c = await fetch(`Comando/${idComando}`, { cache: 'no-store' })
       .then(x => x.ok ? x.json() : { estado: 'reemplazado' }).catch(() => null);
     if (c?.estado === 'ejecutado') return;
-    if (c?.estado === 'vencido') throw new Error('La pluma no recogió la orden. Revisa que su NodeMCU esté prendido.');
+    if (c?.estado === 'vencido') throw new Error(`Nadie recogió la orden. Revisa que el NodeMCU de ${de} esté prendido y con su sketch nuevo.`);
     if (c?.estado === 'reemplazado') throw new Error('Se canceló: llegó una orden más nueva o se reinició el servidor.');
     if (c?.estado === 'sin_confirmar') break;
   }
-  throw new Error('La pluma no confirmó la orden. Puede que sí se haya movido.');
+  throw new Error(`El NodeMCU de ${de} no confirmó la orden. Puede que sí la haya hecho.`);
 };
 
 function aplicarEstado(e) {
@@ -982,6 +994,8 @@ function aplicarEstado(e) {
       } else if (!g.timer) g.up = false;
     } else g.up = plumaArriba(p.estado) && ahoraApi - f < 15000;   // baja sola a los 5 s; si se perdió ese aviso, no se queda arriba
   }
+  const faros = state.lights.izq;
+  if (!faros.operador || t - faros.operador > 3000) faros.mode = { encender: 'on', apagar: 'off' }[e.modoFaros] || 'auto';
   state.luzSinDatos = !e.luz;
   // Misma regla que el sketch del NodeMCU: prende arriba de 1010, apaga abajo de 990, en medio se queda como estaba
   if (e.luz) {
@@ -1028,8 +1042,8 @@ cargarEstado().then(real => {
   requestAnimationFrame(() => document.body.classList.remove('cargando'));
   if (!real) return;
   cargarHistorial();
-  // Se pregunta de nuevo 2 s después de que llega la respuesta anterior (nunca se enciman consultas)
-  const ciclo = () => setTimeout(() => cargarEstado().finally(ciclo), 2000);
+  // Se pregunta de nuevo 0.5 s después de que llega la respuesta anterior (nunca se enciman consultas)
+  const ciclo = () => setTimeout(() => cargarEstado().finally(ciclo), 500);
   ciclo();
   setInterval(cargarHistorial, 60000);
 });
