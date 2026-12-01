@@ -13,9 +13,11 @@ namespace NodeMCUAPI.Controllers
     public class UltrasonicController : ControllerBase
     {
         private readonly string connectionString;
+        private readonly ILogger<UltrasonicController> log;
 
-       public UltrasonicController(IConfiguration configuration)
+       public UltrasonicController(IConfiguration configuration, ILogger<UltrasonicController> log)
 {
+    this.log = log;
     connectionString = configuration.GetConnectionString("Estacionamiento") 
         ?? throw new InvalidOperationException("No se encontró 'Estacionamiento' en appsettings.json");
         }
@@ -59,22 +61,26 @@ namespace NodeMCUAPI.Controllers
         {
             if (data == null) return BadRequest();
 
-            using (MySqlConnection conexion = new MySqlConnection(connectionString))
+            // Responde de inmediato y guarda después: la base está en internet y el NodeMCU no debe quedarse esperando
+            var ahora = DateTime.Now;
+            _ = Task.Run(() =>
             {
-                conexion.Open();
-                // Inserción directa en la tabla Ultrasonico de la nueva BD
-                string query = "INSERT INTO Ultrasonico (id_sensor, distancia, fecha_hora) VALUES (@id_sensor, @distancia, @fecha_hora)";
-
-                using (MySqlCommand cmd = new MySqlCommand(query, conexion))
+                try
                 {
+                    using var conexion = new MySqlConnection(connectionString);
+                    conexion.Open();
+                    using var cmd = new MySqlCommand("INSERT INTO Ultrasonico (id_sensor, distancia, fecha_hora) VALUES (@id_sensor, @distancia, @fecha_hora)", conexion);
                     cmd.Parameters.AddWithValue("@id_sensor", data.DeviceId);
                     cmd.Parameters.AddWithValue("@distancia", data.Distance);
-                    cmd.Parameters.AddWithValue("@fecha_hora", DateTime.Now);
-
+                    cmd.Parameters.AddWithValue("@fecha_hora", ahora);
                     cmd.ExecuteNonQuery();
                 }
-            }
-            return Ok(new { mensaje = "Lectura guardada en la BD del equipo" });
+                catch (Exception ex)
+                {
+                    log.LogError(ex, "No se guardó la lectura {Distancia} del ultrasónico {Sensor}", data.Distance, data.DeviceId);
+                }
+            });
+            return Accepted();
         }
     }
 }

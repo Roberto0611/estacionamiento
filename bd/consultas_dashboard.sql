@@ -1,7 +1,7 @@
 -- Consultas que usa el dashboard (api/NodeMCUAPI/Controllers/DashboardController.cs).
 -- Todas son de solo lectura. Se pueden correr tal cual en MySQL Workbench.
 -- En la API, los valores fijos van como parámetros:
---   @u  = 15          umbral de ocupado en cm (igual que el LED del cajón en el sketch)
+--   @u  = 7           umbral de ocupado en cm (igual que el LED del cajón en el sketch)
 --   @pe = 'Pluma 1'   pluma de entrada
 --   @ps = 'Pluma 2'   pluma de salida
 --   @d  = inicio del rango del historial (hoy menos N días)
@@ -25,9 +25,9 @@ SELECT c.id_cajon, t.nombre AS tipo, t.tarifa_hora,
      WHERE u.id_sensor = c.id_sensor_ultrasonico ORDER BY u.id_lectura DESC LIMIT 1) AS ultima_lectura,
   -- desde cuándo está ocupado: la primera lectura "ocupado" después de la última lectura "libre"
   (SELECT MIN(u.fecha_hora) FROM Ultrasonico u
-     WHERE u.id_sensor = c.id_sensor_ultrasonico AND u.distancia < 15
+     WHERE u.id_sensor = c.id_sensor_ultrasonico AND u.distancia < 7
        AND u.fecha_hora > COALESCE((SELECT MAX(u2.fecha_hora) FROM Ultrasonico u2
-                                    WHERE u2.id_sensor = c.id_sensor_ultrasonico AND u2.distancia >= 15),
+                                    WHERE u2.id_sensor = c.id_sensor_ultrasonico AND u2.distancia >= 7),
                                    '1000-01-01')) AS ocupado_desde,
   -- último estado del cartel "Reservado" (solo A1 tiene)
   (SELECT i.estado FROM Indicador_Reserva i
@@ -61,7 +61,7 @@ UNION ALL
 (SELECT 'luz', NULL, valor, fecha_hora FROM Sensor_Luz ORDER BY id_lectura DESC LIMIT 1);
 
 -- Con esos datos la API decide:
---   ocupado      = distancia < 15 cm
+--   ocupado      = distancia < 7 cm
 --   sin señal    = última lectura con más de 1 min (cajones) o 2 min (bomba)
 --   faros        = se prenden si la luz pasa de 1010 y se apagan si baja de 990 (misma regla que el sketch)
 --   bomba        = encendida si el último estado del Ventilador es "encendido"

@@ -292,13 +292,11 @@ function flashStatus(key) {
 }
 const offNote = key => state.sim.apiDown ? '<p class="note">Sin conexión con el servidor: las acciones están desactivadas.</p>'
   : !state.real ? ''
-  : key?.startsWith('gate:') ? '<p class="note">La pluma sube, espera 5 s y baja sola.</p>'
-  : key?.startsWith('light:') ? ''
-  : '<p class="note">Todavía no se puede controlar desde aquí.</p>';
-// Con datos reales se controlan las plumas y los faros (tabla Comando), el cartel todavía no.
+  : key?.startsWith('gate:') ? '<p class="note">La pluma sube, espera 5 s y baja sola.</p>' : '';
+// Con datos reales se controlan las plumas y los faros (tabla Comando) y el cartel (tabla Reservacion).
 // Las plumas bajan solas: mientras están arriba no hay nada que pedir.
 const blocked = key => state.sim.apiDown || !!state.pending[key]
-  || (!!state.real && (key === 'cartel' || !!state.gates[key.split(':')[1]]?.up));
+  || (!!state.real && !!state.gates[key.split(':')[1]]?.up);
 
 function panelSummary() {
   const ocupados = BAYS.filter(b => bayState(b.id) === 'ocupado').length;
@@ -362,7 +360,9 @@ function panelBay(id) {
     actions = `
       <form class="actions" data-form="reserve" style="margin-top:0;padding-top:0;border:0">
         <h3 class="sec">Reservar A1</h3>
-        <label class="field"><span>Nombre</span><input name="nombre" required autocomplete="off" placeholder="Ej. Ana López"></label>
+        <label class="field"><span>Nombre</span>${state.usuarios
+          ? `<select name="nombre" required><option value="">${state.usuarios.length ? 'Elige un usuario' : 'No hay usuarios en la base'}</option>${state.usuarios.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('')}</select>`
+          : '<input name="nombre" required autocomplete="off" placeholder="Ej. Ana López">'}</label>
         <label class="field"><span>Hora de llegada</span><input name="hora" type="time" required value="${slot(Date.now() + 15 * MIN)}"></label>
         <button class="btn btn-primary btn-block" type="submit" aria-disabled="${lock}">Reservar</button>
         <p class="help">El cartel “Reservado” de la maqueta bajará al confirmar.</p>
@@ -444,7 +444,7 @@ let lastPanelSig = '';
 function renderPanel() {
   const sel = state.selected;
   const sig = JSON.stringify([sel, state.confirmCancel, state.bays, state.cartel, state.gates, state.lights,
-    state.ambient, state.sim, state.pending, state.failed, state.flash,
+    state.ambient, state.sim, state.usuarios, state.pending, state.failed, state.flash,
     BAYS.map(b => bayState(b.id))], (k, v) => (k === 'dist' || k === 'lastSeen' ? undefined : v));
   if (sig === lastPanelSig) return;
   lastPanelSig = sig;
@@ -533,23 +533,26 @@ function setLightMode(id, mode) {
     fail: () => `El faro sigue en ${MODE_LABEL[l.mode].toLowerCase()}.`,
   });
 }
-function cartelCommand(down) {
+function cartelCommand(down, enviar) {
   command('cartel', {
     target: down,
-    run: () => { state.cartel.down = down; },
+    enviar,
+    run: () => { state.cartel.down = down; state.cartel.operador = Date.now(); },
     ok: down ? 'Cartel de A1 abajo' : 'Cartel de A1 arriba',
     fail: () => down ? 'La reservación se guardó, pero el cartel sigue arriba.' : 'La reservación se canceló, pero el cartel sigue abajo.',
   });
 }
 function reserve(nombre, hora) {
   if (blocked('cartel') || !nombre) return;
+  if (state.real) { cartelCommand(true, state.reservar(nombre, hora)); return; }
   state.bays.A1.reserva = { nombre, hora, creada: Date.now() };
   announce(`A1 reservado para ${nombre} a las ${hora}`);
   cartelCommand(true);
 }
 function cancelReservation() {
-  state.bays.A1.reserva = null;
   state.confirmCancel = false;
+  if (state.real) { cartelCommand(false, state.cancelarReserva(state.bays.A1.reserva.id)); return; }
+  state.bays.A1.reserva = null;
   announce('Reservación de A1 cancelada');
   cartelCommand(false);
 }

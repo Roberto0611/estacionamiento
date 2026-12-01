@@ -203,7 +203,8 @@
   .spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .field { display: grid; gap: 6px; } .field span { color: var(--text-2); font-size: 13px; }
-  .field input { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: rgba(118, 118, 128, 0.24); color-scheme: dark; font-size: 15px; }
+  .field select { width: 100%; } .field select option { background: #1C1C1E; }
+  .field input, .field select { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: rgba(118, 118, 128, 0.24); color-scheme: dark; font-size: 15px; }
   .help { margin: 0; color: var(--text-3); font-size: 13px; }
   .note { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(118, 118, 128, 0.16); color: var(--text-2); font-size: 14px; }
   .status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; } .status.ok { color: var(--libre); }
@@ -962,6 +963,49 @@ state.mandar = async (key, accion, esperando) => {
   throw new Error(`El NodeMCU de ${de} no confirmó la orden. Puede que sí la haya hecho.`);
 };
 
+// Reservar y cancelar: primero se guarda en la base y luego se espera a que el cartel se mueva.
+// Cada función devuelve lo que hay que hacer; "Reintentar" lo repite sin volver a guardar lo que ya se guardó.
+async function guardar(url, cuerpo) {
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) }); }
+  catch { throw new Error('No hay conexión con el servidor.'); }
+  if (!r.ok) throw new Error((await r.text()) || 'No se pudo guardar.');
+  return r;
+}
+async function esperarCartel(puesto, msg) {
+  let c = null;
+  for (const limite = Date.now() + 10000; Date.now() < limite;) {
+    c = await fetch('Reservacion/cartel/estado', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+    if (c?.conectado && c.puesto === puesto) return;
+    await new Promise(ok => setTimeout(ok, 200));
+  }
+  throw new Error(msg + (c?.conectado ? '' : ' Su NodeMCU no está conectado; lo acomodará en cuanto se conecte.'));
+}
+state.reservar = (idUsuario, hora) => {
+  let idGuardada = 0;
+  return async esperando => {
+    if (!idGuardada) {
+      const { idReservacion } = await (await guardar('Reservacion', { idUsuario: +idUsuario, hora })).json();
+      idGuardada = idReservacion;
+      state.bays.A1.reserva = { id: idReservacion, nombre: state.usuarios?.find(u => u.id === +idUsuario)?.nombre ?? '', hora, creada: Date.now() };
+    }
+    esperando();
+    await esperarCartel(idGuardada, 'La reservación se guardó, pero el cartel no confirmó que bajó.');
+  };
+};
+state.cancelarReserva = id => async esperando => {
+  await guardar(`Reservacion/${id}/cancelar`);
+  state.bays.A1.reserva = null;
+  esperando();
+  await esperarCartel(0, 'La reservación se canceló, pero el cartel no confirmó que subió.');
+};
+async function cargarUsuarios() {
+  try {
+    const r = await fetch('Reservacion/usuarios', { cache: 'no-store' });
+    if (r.ok) state.usuarios = await r.json();
+  } catch { /* se intenta de nuevo con el historial */ }
+}
+
 function aplicarEstado(e) {
   const t = Date.now(), ahoraApi = Date.parse(e.ahora);
   for (const c of e.cajones) {
@@ -972,7 +1016,7 @@ function aplicarEstado(e) {
     b.signal = !!c.ultimaLectura && t - b.lastSeen < SIN_SENAL_MS;
     b.dist = c.distancia ?? 0;
     b.car = c.ocupado ? { since: c.desde ? Date.parse(c.desde) : b.lastSeen } : null;
-    b.reserva = c.reserva ? { nombre: c.reserva.nombre, hora: c.reserva.hora, creada: null } : null;
+    b.reserva = c.reserva ? { id: c.reserva.id, nombre: c.reserva.nombre, hora: c.reserva.hora, creada: null } : null;
     if (id === 'A1') state.cartel.down = cartelVisible(c.cartel?.estado);
   }
   for (const [k, p] of Object.entries(e.plumas)) {
@@ -1042,10 +1086,11 @@ cargarEstado().then(real => {
   requestAnimationFrame(() => document.body.classList.remove('cargando'));
   if (!real) return;
   cargarHistorial();
+  cargarUsuarios();
   // Se pregunta de nuevo 0.5 s después de que llega la respuesta anterior (nunca se enciman consultas)
   const ciclo = () => setTimeout(() => cargarEstado().finally(ciclo), 500);
   ciclo();
-  setInterval(cargarHistorial, 60000);
+  setInterval(() => { cargarHistorial(); if (!state.usuarios?.length) cargarUsuarios(); }, 60000);
 });
 
   const porHash = () => setTab(location.hash === '#historial' ? 'historial' : 'vivo');

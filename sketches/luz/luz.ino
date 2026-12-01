@@ -4,11 +4,17 @@
 #include <ESP8266WiFi.h>
 #include <WiFiClient.h>
 #include <ESP8266HTTPClient.h>
+#include <Ticker.h>   // viene con la placa ESP8266, no hay que instalar nada
 
 const int PIN_LDR = A0;
 const int PIN_R = D5;
 const int PIN_G = D6;
 const int PIN_B = D7;
+
+// Motor de vibración: se activa cada vez que se encienden los faros (por la fotorresistencia o por el dashboard)
+const int PIN_VIBRADOR = D8;
+const int VIBRAR_MS = 1000;   // cuánto vibra; 0 = vibra todo el tiempo que los faros estén encendidos
+Ticker apagarVibrador;
 
 // Si tu LED es de ánodo común (pata larga al riel +), cambia a true
 const bool ANODO_COMUN = true;
@@ -54,6 +60,13 @@ unsigned long ultimoIntentoModo = 0;
 void escribir(int pin, bool encendido) {
   if (ANODO_COMUN) encendido = !encendido;
   digitalWrite(pin, encendido ? HIGH : LOW);
+}
+
+void actualizarVibrador(bool encendido) {
+  digitalWrite(PIN_VIBRADOR, encendido ? HIGH : LOW);
+  apagarVibrador.detach();
+  // El temporizador lo apaga a tiempo aunque el NodeMCU esté ocupado con el Wi-Fi
+  if (encendido && VIBRAR_MS > 0) apagarVibrador.once_ms(VIBRAR_MS, []() { digitalWrite(PIN_VIBRADOR, LOW); });
 }
 
 void ponerColor(bool r, bool g, bool b) {
@@ -165,6 +178,8 @@ void setup() {
   Serial.println();
   Serial.println("Fotorresistencia + LED RGB");
 
+  pinMode(PIN_VIBRADOR, OUTPUT);
+  digitalWrite(PIN_VIBRADOR, LOW);
   pinMode(PIN_R, OUTPUT);
   pinMode(PIN_G, OUTPUT);
   pinMode(PIN_B, OUTPUT);
@@ -200,6 +215,7 @@ void loop() {
     ledAuto = false;
   }
   ledEncendido = modo == 'a' ? ledAuto : modo == 'e';
+  if (ledEncendido != antes) actualizarVibrador(ledEncendido);
 
   if (ledEncendido) {
     ponerColor(COLOR_R, COLOR_G, COLOR_B);

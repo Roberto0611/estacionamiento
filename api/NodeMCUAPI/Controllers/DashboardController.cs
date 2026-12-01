@@ -8,7 +8,7 @@ namespace NodeMCUAPI.Controllers
     public class DashboardController : Controller
     {
         // Menos de esto = hay carro
-        const double UMBRAL_CM = 15;   // igual que el LED del cajón en el sketch de los ultrasónicos (<= 15 cm)
+        internal const double UMBRAL_CM = 7;   // igual que UMBRAL_CM en sketches/ultrasonicos_a1_a2
         // Qué pluma es cuál (Actuador.tipo_actuador). Cambiar aquí si el equipo dice lo contrario.
         const string PLUMA_ENTRADA = "Pluma 1";
         const string PLUMA_SALIDA = "Pluma 2";
@@ -82,7 +82,8 @@ namespace NodeMCUAPI.Controllers
                   (SELECT i.fecha_hora FROM Indicador_Reserva i WHERE i.id_actuador = c.id_actuador_indicador ORDER BY i.id_evento DESC LIMIT 1),
                   (SELECT CONCAT(us.nombre, ' ', us.apellido) FROM Reservacion r JOIN Usuario us ON us.id_usuario = r.id_usuario
                      WHERE r.id_cajon = c.id_cajon AND r.estado = 'activa' ORDER BY r.fecha_hora DESC LIMIT 1),
-                  (SELECT r.fecha_hora FROM Reservacion r WHERE r.id_cajon = c.id_cajon AND r.estado = 'activa' ORDER BY r.fecha_hora DESC LIMIT 1)
+                  (SELECT r.fecha_hora FROM Reservacion r WHERE r.id_cajon = c.id_cajon AND r.estado = 'activa' ORDER BY r.fecha_hora DESC LIMIT 1),
+                  (SELECT r.id_reservacion FROM Reservacion r WHERE r.id_cajon = c.id_cajon AND r.estado = 'activa' ORDER BY r.fecha_hora DESC LIMIT 1)
                 FROM Cajon c JOIN Tipo_Cajon t ON t.id_tipo_cajon = c.id_tipo_cajon
                 ORDER BY c.id_cajon", ("@u", UMBRAL_CM))
                 .Select(f =>
@@ -97,7 +98,7 @@ namespace NodeMCUAPI.Controllers
                         ocupado,
                         desde = ocupado && f[5] != null ? IsoDe((DateTime)f[5]!, "Ultrasonico") : null,
                         cartel = f[6] == null ? null : new { estado = ((string)f[6]!).ToLowerInvariant(), fecha = IsoDe((DateTime)f[7]!, "Indicador_Reserva") },
-                        reserva = f[8] == null ? null : new { nombre = (string)f[8]!, hora = ALocalDe((DateTime)f[9]!, "Reservacion").ToString("HH:mm") },
+                        reserva = f[8] == null ? null : new { id = Convert.ToInt32(f[10]), nombre = (string)f[8]!, hora = ALocalDe((DateTime)f[9]!, "Reservacion").ToString("HH:mm") },
                     };
                 }).ToList();
 
