@@ -75,9 +75,9 @@ namespace NodeMCUAPI.Controllers
                 SELECT c.id_cajon, t.nombre, t.tarifa_hora,
                   (SELECT u.distancia FROM Ultrasonico u WHERE u.id_sensor = c.id_sensor_ultrasonico ORDER BY u.id_lectura DESC LIMIT 1),
                   (SELECT u.fecha_hora FROM Ultrasonico u WHERE u.id_sensor = c.id_sensor_ultrasonico ORDER BY u.id_lectura DESC LIMIT 1),
+                  -- desde cuándo está ocupado: primera lectura ocupada después de la última libre (lib se calcula una sola vez)
                   (SELECT MIN(u.fecha_hora) FROM Ultrasonico u WHERE u.id_sensor = c.id_sensor_ultrasonico AND u.distancia < @u
-                     AND u.fecha_hora > COALESCE((SELECT MAX(u2.fecha_hora) FROM Ultrasonico u2
-                                                  WHERE u2.id_sensor = c.id_sensor_ultrasonico AND u2.distancia >= @u), '1000-01-01')),
+                     AND u.fecha_hora > COALESCE(lib.ultima, '1000-01-01')),
                   (SELECT i.estado FROM Indicador_Reserva i WHERE i.id_actuador = c.id_actuador_indicador ORDER BY i.id_evento DESC LIMIT 1),
                   (SELECT i.fecha_hora FROM Indicador_Reserva i WHERE i.id_actuador = c.id_actuador_indicador ORDER BY i.id_evento DESC LIMIT 1),
                   (SELECT CONCAT(us.nombre, ' ', us.apellido) FROM Reservacion r JOIN Usuario us ON us.id_usuario = r.id_usuario
@@ -85,6 +85,8 @@ namespace NodeMCUAPI.Controllers
                   (SELECT r.fecha_hora FROM Reservacion r WHERE r.id_cajon = c.id_cajon AND r.estado = 'activa' ORDER BY r.fecha_hora DESC LIMIT 1),
                   (SELECT r.id_reservacion FROM Reservacion r WHERE r.id_cajon = c.id_cajon AND r.estado = 'activa' ORDER BY r.fecha_hora DESC LIMIT 1)
                 FROM Cajon c JOIN Tipo_Cajon t ON t.id_tipo_cajon = c.id_tipo_cajon
+                LEFT JOIN (SELECT id_sensor, MAX(fecha_hora) AS ultima FROM Ultrasonico WHERE distancia >= @u GROUP BY id_sensor) lib
+                  ON lib.id_sensor = c.id_sensor_ultrasonico
                 ORDER BY c.id_cajon", ("@u", UMBRAL_CM))
                 .Select(f =>
                 {

@@ -18,6 +18,14 @@ Los NodeMCU mandan sus lecturas a una API en ASP.NET; la API las guarda en MySQL
 
 La API escucha en los puertos 5195 y 46555.
 
+## Preguntar (IA local, opcional)
+
+La pestaña "Preguntar" usa un modelo local. El resto del dashboard funciona sin él.
+
+1. Instala [Ollama](https://ollama.com) en la computadora de la API.
+2. Corre `ollama pull qwen2.5-coder:7b` (4.7 GB).
+3. Abre la pestaña "Preguntar": la primera carga tarda unos 2 minutos. Las preguntas sugeridas no usan IA.
+
 ## Sketches
 
 | Sketch | Qué hace | Manda a |

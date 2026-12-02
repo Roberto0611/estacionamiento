@@ -259,6 +259,18 @@
   .ref-label { fill: var(--text-2); font-size: 11px; }
   .end-label { fill: var(--text); font-size: 12px; font-weight: 600; }
   .crosshair { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; }
+  /* ---------- Preguntar ---------- */
+  .preg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; padding-bottom: 12px; max-width: 980px; width: 100%; margin: 0 auto; }
+  .preg[hidden] { display: none; }
+  .preg-form { display: flex; gap: 8px; padding: 8px; border-radius: 20px; }
+  .preg-form input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
+  .preg-form input::placeholder { color: var(--text-3); }
+  .preg-form input:focus-visible { outline: 2px solid var(--focus); }
+  .preg-form .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .chip:focus-visible { outline: 2px solid var(--focus); }
+  .preg-resumen { margin: 0 0 14px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
   .meters { display: grid; gap: 12px; margin-top: 4px; }
   .meter { display: grid; grid-template-columns: 34px 1fr 48px; align-items: center; gap: 12px; }
   .meter .name { font-weight: 600; }
@@ -424,6 +436,7 @@
       <div class="tabs glass" role="tablist" aria-label="Vista">
         <button class="tab" role="tab" id="tab-vivo" aria-controls="vista-vivo" aria-selected="true">En vivo</button>
         <button class="tab" role="tab" id="tab-historial" aria-controls="vista-historial" aria-selected="false" tabindex="-1">Historial</button>
+        <button class="tab" role="tab" id="tab-preguntar" aria-controls="vista-preguntar" aria-selected="false" tabindex="-1">Preguntar</button>
       </div>
       <span class="clock" id="reloj"></span>
       <button class="pill-btn glass" id="btn-sim" popovertarget="sim">Simular</button>
@@ -471,6 +484,20 @@
       <article class="chart-card glass"><h3>Reservaciones de A1</h3><p class="desc" id="res-desc"></p><div id="ch-res"></div><details class="tv" id="tv-res"></details></article>
       <article class="chart-card glass"><h3>Temperatura</h3><p class="desc">Promedio por hora del día</p><div class="chart" id="ch-temp"></div><details class="tv" id="tv-temp"></details></article>
     </div>
+  </section>
+
+  <section class="preg" id="vista-preguntar" role="tabpanel" aria-labelledby="tab-preguntar" hidden>
+    <form class="preg-form glass" id="preg-form">
+      <input id="preg-texto" maxlength="200" autocomplete="off" aria-label="Tu pregunta" placeholder="Pregunta sobre los datos: ¿cuál cajón se usa más?">
+      <button class="btn btn-primary" id="preg-enviar" disabled>Preguntar</button>
+    </form>
+    <p class="help" id="preg-estado" role="status"></p>
+    <div class="chips" id="preg-sugeridas" aria-label="Preguntas sugeridas"></div>
+    <article class="chart-card glass" id="preg-respuesta" aria-live="polite" hidden>
+      <h3 id="preg-titulo"></h3><p class="desc" id="preg-detalle"></p>
+      <p class="preg-resumen" id="preg-resumen"></p>
+      <div class="chart" id="preg-chart"></div><details class="tv" id="preg-tabla"></details>
+    </article>
   </section>
 
   <p class="credit">Foto: <a href="https://unsplash.com/photos/an-empty-parking-garage-at-night-with-lights-on-BBSk8kPRNw4">Josh McCausland</a> en Unsplash · <span id="fuente">Prototipo con datos simulados</span></p>
@@ -805,25 +832,93 @@ window.DESIGN = {
 };
 
 /* ===================== Pestañas ===================== */
+const TABS = ['vivo', 'historial', 'preguntar'];
+let tabActual = 'vivo';
 function setTab(name, focus = false) {
-  const hist = name === 'historial';
-  document.querySelector('#tab-vivo').setAttribute('aria-selected', !hist);
-  document.querySelector('#tab-historial').setAttribute('aria-selected', hist);
-  document.querySelector('#tab-vivo').tabIndex = hist ? -1 : 0;
-  document.querySelector('#tab-historial').tabIndex = hist ? 0 : -1;
-  document.querySelector('#vista-vivo').hidden = hist;
-  document.querySelector('#vista-historial').hidden = !hist;
-  document.body.classList.toggle('is-historial', hist);
-  if (location.hash !== (hist ? '#historial' : '')) history.replaceState(null, '', hist ? '#historial' : location.pathname);
-  if (hist) renderHistorial();
-  if (focus) document.querySelector(hist ? '#tab-historial' : '#tab-vivo').focus();
+  tabActual = TABS.includes(name) ? name : 'vivo';
+  for (const t of TABS) {
+    const b = document.querySelector(`#tab-${t}`), on = t === tabActual;
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+    document.querySelector(`#vista-${t}`).hidden = !on;
+    if (on && focus) b.focus();
+  }
+  document.body.classList.toggle('is-historial', tabActual !== 'vivo');
+  const hash = tabActual === 'vivo' ? '' : `#${tabActual}`;
+  if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname);
   hideTip();
+  if (tabActual === 'historial') renderHistorial();
+  if (tabActual === 'preguntar') abrirPreguntar();
 }
-document.querySelector('.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) setTab(t.id === 'tab-historial' ? 'historial' : 'vivo'); });
+document.querySelector('.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) setTab(t.id.slice(4)); });
 document.querySelector('.tabs').addEventListener('keydown', e => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  setTab(document.querySelector('#tab-historial').getAttribute('aria-selected') === 'true' ? 'vivo' : 'historial', true);
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  e.preventDefault();
+  setTab(TABS[(TABS.indexOf(tabActual) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length], true);
 });
+
+/* ===================== Vista "Preguntar" =====================
+   La pregunta va a la API, un modelo local elige una consulta ya hecha y la API contesta con los datos.
+   Las sugeridas van directo a la consulta, sin IA. */
+const SUGERIDAS = [
+  ['¿A qué hora entran más carros?', 'entradas_por_hora', 7], ['Entradas por día', 'entradas_por_dia', 7],
+  ['¿Qué cajón se usa más?', 'uso_por_cajon', 7], ['Ingresos de la semana', 'ingresos_por_dia', 7],
+  ['¿Botón o dashboard?', 'plumas_por_origen', 7], ['Temperatura de hoy', 'temperatura_por_hora', 1],
+  ['¿Cuántas reservaciones se cancelaron?', 'reservaciones_por_estado', 30],
+];
+const preg = id => document.querySelector(`#preg-${id}`);
+let respuesta = null, pregTurno = 0, pregEspera = 0;
+preg('sugeridas').replaceChildren(...SUGERIDAS.map(([texto, consulta, dias]) => {
+  const b = document.createElement('button');
+  b.className = 'chip glass'; b.textContent = texto;
+  b.addEventListener('click', () => { preg('texto').value = texto; preguntar({ consulta, dias }); });
+  return b;
+}));
+preg('form').addEventListener('submit', e => { e.preventDefault(); const t = preg('texto').value.trim(); if (t) preguntar({ pregunta: t }); });
+
+async function abrirPreguntar() {
+  clearTimeout(pregEspera);
+  dibujarRespuesta();
+  const nota = preg('estado');
+  let estado = 'sin-api';
+  try { const r = await fetch('Agente/estado', { cache: 'no-store' }); if (r.ok) estado = (await r.json()).estado; } catch { /* sin API */ }
+  nota.textContent = { listo: 'IA local lista. Solo consulta datos, no controla nada.', cargando: 'Cargando la IA local; la primera vez tarda unos 2 minutos. Las sugeridas ya funcionan.',
+    apagado: 'La IA local está apagada. Las preguntas sugeridas sí funcionan.', 'sin-api': 'Disponible al abrir el dashboard desde la API.' }[estado];
+  preg('enviar').disabled = estado !== 'listo';
+  if (estado !== 'listo' && tabActual === 'preguntar') pregEspera = setTimeout(abrirPreguntar, 5000);
+}
+async function preguntar(cuerpo) {
+  const turno = ++pregTurno;
+  respuesta = { cargando: true }; dibujarRespuesta();
+  try {
+    const r = await fetch('Agente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+    const res = r.ok ? await r.json() : { mensaje: (await r.text()) || 'No se pudo contestar.' };
+    if (turno === pregTurno) respuesta = res;
+  } catch { if (turno === pregTurno) respuesta = { mensaje: 'No hay conexión con el servidor.' }; }
+  if (turno === pregTurno) dibujarRespuesta();
+}
+function dibujarRespuesta() {
+  const r = respuesta, caja = preg('respuesta');
+  caja.hidden = !r;
+  if (!r || document.querySelector('#vista-preguntar').hidden) return;
+  const g = preg('chart'), tv = preg('tabla');
+  preg('titulo').textContent = r.cargando ? 'Consultando…' : r.titulo || 'Sin respuesta';
+  preg('detalle').textContent = [r.detalle, r.nota].filter(Boolean).join(' · ');
+  preg('resumen').textContent = r.cargando ? '' : r.resumen || r.mensaje;
+  g.replaceChildren(); tv.replaceChildren(); tv.hidden = !r.hay;
+  if (!r.hay) return;
+  const f = { pesos: v => `$${v.toFixed(2)}`, min: v => v < 1 ? `${Math.round(v * 60)} s` : `${+v.toFixed(1)} min`, '°C': v => `${v.toFixed(1)} °C`, lectura: v => `lectura ${Math.round(v)}` }[r.unidad] || (v => `${+v.toFixed(1)} ${r.unidad}`);
+  const ejeY = v => `${r.unidad === 'pesos' ? '$' : ''}${+v.toFixed(1)}`;
+  const v = r.puntos.map(x => x.v), max = Math.max(...v.map(x => x ?? -Infinity));
+  const op = { labels: r.puntos.map(x => x.corto), longLabels: r.puntos.map(x => x.largo), values: v, fmt: f, tickFmt: ejeY, height: 240, ariaLabel: `${r.titulo}, ${r.detalle}. ${r.resumen}` };
+  if (r.linea) line(g, { ...op, ...(r.unidad === 'lectura' ? { color: 'var(--viz-light)', max: 1024 } : {}) });
+  else columns(g, { ...op, emphasis: v.length > 1 ? v.indexOf(max) : null });
+  tv.innerHTML = '<summary>Ver tabla</summary><table><thead><tr><th scope="col">Dato</th><th scope="col">Valor</th></tr></thead><tbody></tbody></table>';
+  tv.querySelector('tbody').replaceChildren(...r.puntos.map(x => {
+    const tr = document.createElement('tr');
+    for (const t of [x.largo, x.v == null ? '—' : f(x.v)]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+    return tr;
+  }));
+}
 
 /* ===================== Vista "Historial" ===================== */
 let rango = 7;
@@ -901,7 +996,7 @@ function renderHistorial() {
 
 // Redibujar al cambiar el tamaño (las gráficas se miden en píxeles reales para que el texto no se escale)
 let rz;
-new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { renderHistorial(); const hc = document.querySelector('#hoy-chart'); if (hc) { hc.dataset.w = ''; DESIGN.onRender(); } }); }).observe(document.body);
+new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { renderHistorial(); if (tabActual === 'preguntar') dibujarRespuesta(); const hc = document.querySelector('#hoy-chart'); if (hc) { hc.dataset.w = ''; DESIGN.onRender(); } }); }).observe(document.body);
 </script>
 <script src="nucleo.js"></script>
 <script>
@@ -1093,9 +1188,9 @@ cargarEstado().then(real => {
   setInterval(() => { cargarHistorial(); if (!state.usuarios?.length) cargarUsuarios(); }, 60000);
 });
 
-  const porHash = () => setTab(location.hash === '#historial' ? 'historial' : 'vivo');
+  const porHash = () => setTab(location.hash.slice(1));
   addEventListener('hashchange', porHash);
-  if (location.hash === '#historial') porHash();
+  if (location.hash) porHash();
 </script>
 </body>
 </html>

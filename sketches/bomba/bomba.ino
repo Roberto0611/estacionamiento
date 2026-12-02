@@ -11,7 +11,7 @@
 
 DHT dht(DHTPIN, DHTTYPE);
 
-const float TEMP_UMBRAL = 24.0;
+const float TEMP_UMBRAL = 28.0;
 float t = 0;
 
 // Además de mandar cuando cambia la temperatura, manda cada 30 s aunque no cambie:
@@ -19,8 +19,8 @@ float t = 0;
 const unsigned long INTERVALO_ENVIO = 30000;
 unsigned long ultimoEnvio = 0;
 
-const char* ssid = "Tec-IoT";
-const char* password = "spotless.magnetic.bridge";
+const char* ssid = "ROC-LAPTOP 0727";
+const char* password = "3K1/180n";
 
 // IP de la PC donde corre la API: revísala con ipconfig (IPv4), la red del Tec la puede cambiar
 String URL = "http://10.22.191.37:5195/Temperature";
