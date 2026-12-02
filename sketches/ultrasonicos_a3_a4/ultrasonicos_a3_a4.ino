@@ -6,11 +6,11 @@ extern "C" {
 }
 
 // 1. Red del Tec (la misma de los demás NodeMCU)
-const char* ssid = "Tec-IoT";
-const char* password = "spotless.magnetic.bridge";
+const char* ssid = "ROC-LAPTOP 0727";
+const char* password = "3K1/180n";
 
 // 2. IP de la PC donde corre la API: revísala con ipconfig (IPv4), la red del Tec la puede cambiar
-const String serverUrl = "http://10.22.191.37:5195";
+const String serverUrl = "http://192.168.137.1:5195";
 
 // 3. Definición de Pines del Hardware
 // Ultrasónico 3 (deviceId = 7)

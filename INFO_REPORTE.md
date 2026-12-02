@@ -176,6 +176,8 @@ Estas lecturas son de todas las pruebas, desde el 18 de noviembre. Incluyen vers
 | Entregar una orden al NodeMCU | 0.008 s |
 | Consultar el estado | ~0.5 s |
 | Consultar el estado antes de agrupar consultas | ~4.9 s; al agruparlas en 2 bajó a ~0.4 s |
+| Consultar el estado con 6,662 lecturas ultrasónicas, antes de corregir la consulta | 19 a 22 s; después, ~0.8 s (3 s la primera vez) |
+| Orden del dashboard a la confirmación, en la prueba de 15 min (faros) | 1.33 s en promedio, 2 s máximo (resolución de 1 s) |
 
 ## 6c. Errores encontrados y cómo se resolvieron
 
@@ -187,16 +189,18 @@ Estas lecturas son de todas las pruebas, desde el 18 de noviembre. Incluyen vers
 | Distancia de ocupado distinta en cada parte | Se igualó a 7 cm en la API y en el sketch de A1/A2 |
 | Horas mezcladas (UTC y Monterrey) | La API convierte cada tabla antes de comparar |
 | Eventos del cartel guardados con el id del ventilador | Se corrigió el id a 8; quedaron 47 filas viejas con el id 1 |
-| Dashboard lento | Varias consultas se agruparon en 2 |
+| Dashboard lento (~4.9 s): una consulta por dato, y cada viaje a la base en internet tarda ~250 ms | Varias consultas se agruparon en 2 |
+| Órdenes con 2 a 5 s de espera | Los NodeMCU preguntan cada 0.5 s (antes 1 a 2 s), la API confirma sin esperar a la base y el dashboard consulta 0.5 s después de cada respuesta (antes 2 s) |
+| El dashboard tardaba hasta ~20 s en actualizarse al crecer la tabla `Ultrasonico` (6,662 lecturas) | Para saber desde cuándo está ocupado un cajón, la consulta buscaba la última lectura libre **otra vez por cada lectura**: el trabajo crecía con el cuadrado de las filas. Ahora esa búsqueda se hace una sola vez por sensor (`LEFT JOIN` con `MAX(fecha_hora)` agrupado) y bajó a ~0.8 s. Además se creó el índice `ix_ultrasonico_sensor_fecha (id_sensor, fecha_hora)` para que no vuelva a crecer |
 | WiFi inestable | Tiempos límite y reintentos. En una prueba se perdió 1 de 10 paquetes, con picos de 413 ms |
 
 ## 6d. Limitaciones
 
 - `Registro_Estacionamiento` y `Luz_Indicadora` no reciben datos del código. Las entradas, estancias e ingresos son **estimados** con los ultrasónicos.
-- `vista_cajon` sigue en 10 cm, aunque el sistema usa 7.
 - La API no pide contraseña, así que cualquiera en la red puede usarla.
 - Los movimientos automáticos de los faros no se guardan en `Luminaria`; solo las órdenes del dashboard.
 - Si cambia la IP de la computadora, hay que actualizarla en los sketches.
+- `Ultrasonico` sigue creciendo. Para que la consulta del estado no se vuelva lenta se creó el índice `ix_ultrasonico_sensor_fecha (id_sensor, fecha_hora)`; con él, el estado tarda 0.64 a 0.78 s.
 
 ## 6e. Trabajo futuro
 

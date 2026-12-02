@@ -1,0 +1,208 @@
+// Base de datos "estacionamiento" (MySQL en Aiven) · pegar en https://dbdiagram.io
+// Hecho a partir de bd/esquema_estacionamiento.sql, bd/comando.sql y el índice de Ultrasonico.
+// Las vistas vista_cajon y vista_registro y la rutina sp_add_lectura_luz no se pueden dibujar en DBML.
+
+Project estacionamiento {
+  database_type: 'MySQL'
+}
+
+// ===================== Dispositivos =====================
+
+Table Sensor [headercolor: #6B7280] {
+  id_sensor int [pk, increment]
+  tipo_sensor varchar(30) [not null, note: 'Fotorresistencia, Temperatura, Boton N, Ultrasonico N']
+}
+
+Table Actuador [headercolor: #6B7280] {
+  id_actuador int [pk, increment]
+  tipo_actuador varchar(30) [not null, note: 'Ventilador, Pluma N, LED, Indicador_Reserva, Luminaria']
+}
+
+// ===================== Usuarios =====================
+
+Table Usuario [headercolor: #8B5CF6] {
+  id_usuario int [pk, increment]
+  nombre varchar(50) [not null]
+  apellido varchar(50) [not null]
+  correo varchar(100) [not null, unique]
+  contrasena varchar(255) [not null]
+}
+
+Table Telefono_Usuario [headercolor: #8B5CF6] {
+  id_usuario int [not null, ref: > Usuario.id_usuario]
+  telefono varchar(15) [not null]
+  indexes {
+    (id_usuario, telefono) [pk]
+  }
+}
+
+// ===================== Estacionamiento =====================
+
+Table Tipo_Cajon [headercolor: #2563EB] {
+  id_tipo_cajon int [pk, increment]
+  nombre varchar(30) [not null]
+  tarifa_hora decimal(8,2) [not null]
+}
+
+Table Cajon [headercolor: #2563EB] {
+  id_cajon int [pk, increment]
+  id_tipo_cajon int [not null, ref: > Tipo_Cajon.id_tipo_cajon]
+  id_actuador_led int [not null, unique, ref: - Actuador.id_actuador]
+  id_actuador_indicador int [unique, ref: - Actuador.id_actuador, note: 'solo A1 tiene cartel']
+  id_sensor_ultrasonico int [not null, unique, ref: - Sensor.id_sensor]
+}
+
+Table Reservacion [headercolor: #2563EB] {
+  id_reservacion int [pk, increment]
+  id_usuario int [not null, ref: > Usuario.id_usuario]
+  id_cajon int [not null, ref: > Cajon.id_cajon]
+  fecha_hora datetime [not null]
+  estado varchar(20) [not null, default: 'activa', note: 'activa, cumplida, cancelada']
+}
+
+Table Registro_Estacionamiento [headercolor: #2563EB] {
+  id_registro int [pk, increment]
+  id_usuario int [not null, ref: > Usuario.id_usuario]
+  id_cajon int [not null, ref: > Cajon.id_cajon]
+  hora_entrada datetime [not null]
+  hora_salida datetime [note: 'NULL mientras siga estacionado']
+  tarifa_aplicada decimal(8,2) [not null]
+}
+
+// ===================== Eventos de actuadores =====================
+
+Table Ventilador [headercolor: #EA580C] {
+  id_evento int [pk, increment]
+  id_actuador int [not null, ref: > Actuador.id_actuador]
+  estado varchar(20) [not null, note: 'encendido, apagado']
+  fecha_hora datetime [not null]
+}
+
+Table Luminaria [headercolor: #EA580C] {
+  id_evento int [pk, increment]
+  id_actuador int [not null, ref: > Actuador.id_actuador]
+  estado varchar(20) [not null, note: 'encendida, apagada']
+  fecha_hora datetime [not null]
+}
+
+Table Pluma [headercolor: #EA580C] {
+  id_evento int [pk, increment]
+  id_actuador int [not null, ref: > Actuador.id_actuador]
+  estado varchar(20) [not null, note: 'arriba, abajo']
+  fecha_hora datetime [not null]
+}
+
+Table Luz_Indicadora [headercolor: #EA580C] {
+  id_evento int [pk, increment]
+  id_actuador int [not null, ref: > Actuador.id_actuador]
+  estado varchar(20) [not null, note: 'libre, ocupado, reservado']
+  fecha_hora datetime [not null]
+}
+
+Table Indicador_Reserva [headercolor: #EA580C] {
+  id_evento int [pk, increment]
+  id_actuador int [not null, ref: > Actuador.id_actuador]
+  id_reservacion int [ref: > Reservacion.id_reservacion]
+  estado varchar(20) [not null, note: 'Habilitado, Deshabilitado']
+  fecha_hora datetime [not null]
+}
+
+// ===================== Lecturas de sensores =====================
+
+Table Temperatura [headercolor: #16A34A] {
+  id_lectura int [pk, increment]
+  id_sensor int [not null, ref: > Sensor.id_sensor]
+  id_evento_ventilador int [ref: > Ventilador.id_evento]
+  valor decimal(5,2) [not null]
+  fecha_hora datetime [not null]
+}
+
+Table Sensor_Luz [headercolor: #16A34A] {
+  id_lectura int [pk, increment]
+  id_sensor int [not null, ref: > Sensor.id_sensor]
+  id_evento_luminaria int [ref: > Luminaria.id_evento]
+  valor decimal(7,2) [not null]
+  fecha_hora datetime [not null]
+}
+
+Table Boton [headercolor: #16A34A] {
+  id_lectura int [pk, increment]
+  id_sensor int [not null, ref: > Sensor.id_sensor]
+  id_evento_pluma int [ref: > Pluma.id_evento]
+  fecha_hora datetime [not null]
+}
+
+Table Ultrasonico [headercolor: #16A34A] {
+  id_lectura int [pk, increment]
+  id_sensor int [not null, ref: > Sensor.id_sensor]
+  id_evento_luz_indicadora int [ref: > Luz_Indicadora.id_evento]
+  id_evento_indicador int [ref: > Indicador_Reserva.id_evento]
+  distancia decimal(6,2) [not null]
+  fecha_hora datetime [not null]
+  indexes {
+    (id_sensor, fecha_hora) [name: 'ix_ultrasonico_sensor_fecha']
+  }
+}
+
+// ===================== Órdenes del dashboard =====================
+
+Enum estado_comando {
+  pendiente
+  ejecutado
+  vencido
+  reemplazado
+}
+
+Table Comando [headercolor: #DC2626] {
+  id_comando int [pk, increment]
+  id_actuador int [not null, ref: > Actuador.id_actuador]
+  id_usuario int [ref: > Usuario.id_usuario, note: 'NULL mientras no haya inicio de sesión']
+  accion varchar(20) [not null, note: 'levantar, automatico, encender, apagar']
+  estado estado_comando [not null, default: 'pendiente']
+  fecha_creacion datetime [not null, note: 'UTC']
+  fecha_ejecucion datetime [note: 'UTC; NULL si no ha confirmado']
+}
+
+// ===================== Secciones (color por tipo de dato) =====================
+
+TableGroup Dispositivos [color: #6B7280] {
+  Sensor
+  Actuador
+  Note: 'Catálogo de sensores y actuadores'
+}
+
+TableGroup Usuarios [color: #8B5CF6] {
+  Usuario
+  Telefono_Usuario
+  Note: 'Personas que reservan'
+}
+
+TableGroup Estacionamiento [color: #2563EB] {
+  Tipo_Cajon
+  Cajon
+  Reservacion
+  Registro_Estacionamiento
+  Note: 'Cajones, tarifas, reservaciones y estancias'
+}
+
+TableGroup Eventos_de_actuadores [color: #EA580C] {
+  Ventilador
+  Luminaria
+  Pluma
+  Luz_Indicadora
+  Indicador_Reserva
+  Note: 'Lo que hizo cada actuador'
+}
+
+TableGroup Lecturas_de_sensores [color: #16A34A] {
+  Temperatura
+  Sensor_Luz
+  Boton
+  Ultrasonico
+  Note: 'Lo que midió cada sensor'
+}
+
+TableGroup Ordenes_del_dashboard [color: #DC2626] {
+  Comando
+  Note: 'Órdenes del dashboard a la maqueta'
+}
